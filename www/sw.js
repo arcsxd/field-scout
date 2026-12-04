@@ -1,6 +1,7 @@
-const C = 'fieldscout-v2';   // bump to replace every cached file
+const C = 'fieldscout-v3';   // bump to replace every cached file
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icon-512.png',
-  'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/turf.min.js', 'vendor/togeojson.umd.js', 'vendor/jszip.min.js'];
+  'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/turf.min.js', 'vendor/togeojson.umd.js', 'vendor/jszip.min.js',
+  'vendor/fonts/archivo-latin.woff2', 'vendor/fonts/archivo-latin-ext.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

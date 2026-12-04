@@ -22,9 +22,9 @@ const I18N = {
     howTo:'How to use', tourSkip:'Skip', tourBack:'Back', tourNext:'Next', tourDone:'Start', tourVideo:'Watch the video (1 min)',
     tourStepOf:'{i} of {n}', videoNote:'Demo recording: the background is a drawn map and the GPS is simulated.',
     tour1T:'Mark obstacles in the field', tour1:'Field Scout records poles, towers, pivots and buildings with your GPS and exports a KMZ for the mapping team.',
-    tour2T:'Tap the type and stand still', tour2:'Pick the type in the bottom bar. Stand next to the obstacle while the app averages the GPS for 10 s, enter the height and tap Save.',
-    tour3T:'Far away or seen on the map', tour3:'Use the On map tab to place it on the satellite image, or Bearing + dist with the compass and a rangefinder.',
-    tour4T:'Power lines', tour4:'Tap the line button, then save the poles in order. Finish joins them into a power line or guy wire.',
+    tour2T:'Tap the type and stand still', tour2:'Pick the type at the bottom and tap Mark. Stand at the obstacle: the pin drops on its own when the GPS reaches ±1.5 m, or save it as it is.',
+    tour3T:'Far away or seen on the map', tour3:'Choose Offset to mark it with the compass and a rangefinder, or place it on the map image from the averaging screen.',
+    tour4T:'Power lines', tour4:'Choose Line and the line type, then mark the poles in order. Finish line joins them.',
     tour5T:'Import, review and export', tour5:'In the menu: import a KML and review the classification, see everything in 3D, and export the KMZ at the end of the day.',
     tour6T:'No signal in the field?', tour6:'GPS and marking work offline. With Wi-Fi beforehand, browse the farm on the map so the imagery is saved on the device.',
     listFeatures:'Obstacle list', toggleLayer:'Switch map layer', newSession:'New session (erase all)',
@@ -57,7 +57,16 @@ const I18N = {
     hint3d:'Two fingers: drag up/down to tilt, twist to rotate. Tap 2D to go back.', err3d:'3D view is not available on this device', est3d:'estimated height',
     heightShort:'Height', statObs:'Obstacles', statLines:'Lines', statTrack:'Track', secSession:'Session', secExport:'Export', secFarm:'Farm boundaries', secView:'View', secLook:'Appearance', themeAuto:'Automatic', themeLight:'Light', themeDark:'Dark', themeHint:'Automatic follows your device and switches with it.',
     accLbl:'Accuracy', methodLbl:'Method', movedLbl:'moved', listEmpty:'No obstacles yet. Tap a type at the bottom of the map to mark one.',
-    coach:'Tap a type to mark an obstacle at your position', lineHint:'Save poles in order', tapTitle:'Pick on map', sheetSub:'New obstacle', sheetSubEdit:'Editing'
+    coach:'Tap a type to mark an obstacle at your position', lineHint:'Save poles in order', tapTitle:'Pick on map', sheetSub:'New obstacle', sheetSubEdit:'Editing',
+    statGps:'GPS accuracy', statTrackOn:'Track recording', statTrackOff:'Track stopped', statMarked:'Obstacles marked',
+    modePoint:'Point', modeLine:'Line', modeOffset:'Offset',
+    markType:'Mark {type}', markPole:'Mark pole #{n}', markOffset:'Mark {type} from afar',
+    finishLine:'Finish line', lineStatusPts:'{n} poles · mark them in order',
+    avgTitle:'Averaging position', avgHold:'Hold still at the obstacle base', avgStatus:'Target ±{t} m · {n} of {m} samples', avgFull:'Target ±{t} m · {m} samples taken',
+    saveNowAt:'Save now at ±{a} m', autoDropHelp:'The pin drops on its own at ±1.5 m. If the signal won’t settle, save it as it is.',
+    useMapInstead:'Place it on the map image instead', moreDetails:'Width and notes', exportShort:'Export KMZ',
+    tapeColor:'Marker colour', tapePink:'Pink', tapeOrange:'Orange', tapeLime:'Lime', collapse:'Show or hide the panel', photo:'Photo',
+    autoSaved:'Saved on its own at ±{a} m'
   },
   pt: {
     pole:'Poste', tower:'Torre', guy:'Âncora estai', silo:'Silo', building:'Edificação',
@@ -76,9 +85,9 @@ const I18N = {
     howTo:'Como usar', tourSkip:'Pular', tourBack:'Voltar', tourNext:'Próximo', tourDone:'Começar', tourVideo:'Ver o vídeo (1 min)',
     tourStepOf:'{i} de {n}', videoNote:'Gravação de demonstração: o fundo é um mapa desenhado e o GPS é simulado.',
     tour1T:'Marque obstáculos no campo', tour1:'O Field Scout registra postes, torres, pivôs e edificações com o seu GPS e exporta um KMZ para a equipe de mapeamento.',
-    tour2T:'Toque no tipo e fique parado', tour2:'Escolha o tipo na barra de baixo. Fique ao lado do obstáculo enquanto o app faz a média do GPS por 10 s, informe a altura e toque em Salvar.',
-    tour3T:'De longe ou pela imagem', tour3:'Use a aba No mapa para posicionar pela imagem de satélite, ou Rumo + dist com a bússola e uma trena laser.',
-    tour4T:'Linhas de energia', tour4:'Toque no botão de linha e salve os postes em ordem. Concluir liga todos numa linha de energia ou cabo de estai.',
+    tour2T:'Toque no tipo e fique parado', tour2:'Escolha o tipo embaixo e toque em Marcar. Fique no obstáculo: o ponto é salvo sozinho quando o GPS chega a ±1,5 m, ou salve como está.',
+    tour3T:'De longe ou pela imagem', tour3:'Escolha Offset para marcar com a bússola e uma trena laser, ou posicione pela imagem do mapa na tela de média.',
+    tour4T:'Linhas de energia', tour4:'Escolha Linha e o tipo de linha, depois marque os postes em ordem. Concluir linha liga todos.',
     tour5T:'Importar, revisar e exportar', tour5:'No menu: importe um KML e revise a classificação, veja tudo em 3D e exporte o KMZ no fim do dia.',
     tour6T:'Sem sinal no campo?', tour6:'GPS e marcação funcionam offline. Antes, com Wi-Fi, percorra a fazenda no mapa para a imagem ficar salva no aparelho.',
     listFeatures:'Lista de obstáculos', toggleLayer:'Trocar camada do mapa', newSession:'Nova sessão (apaga tudo)',
@@ -111,7 +120,16 @@ const I18N = {
     hint3d:'Dois dedos: arraste para cima/baixo para inclinar, gire para rotacionar. Toque em 2D para voltar.', err3d:'A visão 3D não está disponível neste aparelho', est3d:'altura estimada',
     heightShort:'Altura', statObs:'Obstáculos', statLines:'Linhas', statTrack:'Trilha', secSession:'Sessão', secExport:'Exportar', secFarm:'Limites da fazenda', secView:'Visualizar', secLook:'Aparência', themeAuto:'Automático', themeLight:'Claro', themeDark:'Escuro', themeHint:'Automático acompanha o aparelho e troca junto com ele.',
     accLbl:'Precisão', methodLbl:'Método', movedLbl:'movido', listEmpty:'Nenhum obstáculo ainda. Toque em um tipo na parte de baixo do mapa para marcar.',
-    coach:'Toque em um tipo para marcar um obstáculo na sua posição', lineHint:'Salve os postes em ordem', tapTitle:'Marcar no mapa', sheetSub:'Novo obstáculo', sheetSubEdit:'Editando'
+    coach:'Toque em um tipo para marcar um obstáculo na sua posição', lineHint:'Salve os postes em ordem', tapTitle:'Marcar no mapa', sheetSub:'Novo obstáculo', sheetSubEdit:'Editando',
+    statGps:'Precisão do GPS', statTrackOn:'Gravando trilha', statTrackOff:'Trilha parada', statMarked:'Obstáculos',
+    modePoint:'Ponto', modeLine:'Linha', modeOffset:'Offset',
+    markType:'Marcar {type}', markPole:'Marcar poste nº {n}', markOffset:'Marcar {type} à distância',
+    finishLine:'Concluir linha', lineStatusPts:'{n} postes · marque em ordem',
+    avgTitle:'Calculando posição', avgHold:'Fique parado na base do obstáculo', avgStatus:'Meta ±{t} m · {n} de {m} amostras', avgFull:'Meta ±{t} m · {m} amostras coletadas',
+    saveNowAt:'Salvar agora em ±{a} m', autoDropHelp:'O ponto é salvo sozinho em ±1,5 m. Se o sinal não estabilizar, salve como está.',
+    useMapInstead:'Posicionar pela imagem do mapa', moreDetails:'Largura e observações', exportShort:'Exportar KMZ',
+    tapeColor:'Cor das marcações', tapePink:'Rosa', tapeOrange:'Laranja', tapeLime:'Lima', collapse:'Mostrar ou esconder o painel', photo:'Foto',
+    autoSaved:'Salvo sozinho em ±{a} m'
   }
 };
 // Export labels are always English (for the Pyka team)
@@ -141,7 +159,24 @@ const TYPES = [
 ];
 TYPES.forEach(ty => ty.svg = ICONS[ty.id] || ICONS.legacy);
 const TYPE = Object.fromEntries(TYPES.map(t => [t.id, t]));
-const LINE_COLORS = { power:'#f5c400', guy:'#f08c28' };
+const LINE_COLORS = { power:'#f5c400', guy:'#f08c28' };   // export + 3D
+const TAPES = ['#FF3D9A', '#FF6A1A', '#E8FF3D'];
+const LINE_ICONS = {
+  power: svg('<path d="M3 17 21 7M7 12.5l1.5 2.6M12 9.7l1.5 2.6M17 6.9l1.5 2.6"/>'),
+  guy: ICONS.guy,
+};
+// Map symbols in the tape colour over a white casing (32×32 box). Drawn with CSS classes so a colour
+// change in Appearance repaints them without redrawing.
+const SYM = {
+  pole:     '<circle cx="16" cy="16" r="5"/>',
+  tower:    '<path d="M8 27 16 7l8 20M11 19h10"/><circle cx="16" cy="7" r="1.6" class="dotf"/>',
+  pivot:    '<circle cx="16" cy="16" r="10"/><path d="M16 16l7-7"/><circle cx="16" cy="16" r="1.6" class="dotf"/>',
+  building: '<path d="M8 25V13l8-6 8 6v12z"/>',
+  other:    '<path d="M16 6 26 25H6z"/>',
+  guy:      '<path d="M11 6v20M11 8l10 16"/>',
+  silo:     '<path d="M10 26V11a6 6 0 0 1 12 0v15z"/>',
+  tree:     '<circle cx="16" cy="16" r="8"/>',
+};
 const BUFFER_KM = 1.5;
 
 // ---------------------------------------------------------------- tiny IndexedDB
@@ -179,7 +214,7 @@ const DB = (() => {
 
 // ---------------------------------------------------------------- state
 const S = {
-  lang: 'en', basemap: 'sat', theme: 'auto',
+  lang: 'en', basemap: 'sat', theme: 'auto', tape: '#FF3D9A',
   farm: '', operator: '', decl: 0,
   features: [],   // {id,type,lat,lon,acc,method,height,width,notes,photos:[ids],lineId,ts,op}
   lines: [],      // {id,kind,pointIds:[],ts,op}
@@ -320,15 +355,20 @@ const gTrack = L.layerGroup().addTo(map);
 const gLines = L.layerGroup().addTo(map);
 const gObs = L.layerGroup().addTo(map);
 const gMe = L.layerGroup().addTo(map);
-let trackLine = L.polyline([], { color: '#4aa3f0', weight: 3, opacity: .85, dashArray: '6 6' }).addTo(gTrack);
-let activeLineDraft = L.polyline([], { color: '#ffd400', weight: 4, dashArray: '4 6' }).addTo(gLines);
+// Track: tape dots on a white casing. Leaflet sets stroke as an attribute, so the CSS classes win.
+const TRACK_CASE = { color: '#fff', weight: 7, opacity: .9, interactive: false, className: 'trkCase' };
+const TRACK_TAPE = { color: '#FF3D9A', weight: 3.5, opacity: 1, dashArray: '2 7', lineCap: 'round', interactive: false, className: 'tapeLine' };
+let trackCase = L.polyline([], TRACK_CASE).addTo(gTrack);
+let trackLine = L.polyline([], TRACK_TAPE).addTo(gTrack);
+function newTrackSeg(pts = []) { trackCase = L.polyline(pts, TRACK_CASE).addTo(gTrack); trackLine = L.polyline(pts, TRACK_TAPE).addTo(gTrack); }
+let activeLineDraft = L.polyline([], { color: '#FF3D9A', weight: 4, dashArray: '1 8', lineCap: 'round', className: 'tapeLine' }).addTo(gLines);
 
 // ---------------------------------------------------------------- GPS
 let fix = null;          // latest {lat,lon,acc,ts,heading}
 let firstFix = true;
 const fixListeners = new Set();
 const meMarker = L.marker([0, 0], { icon: L.divIcon({ className: 'me-wrap', html: '<div class="me-head"></div><div class="me-marker"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: 1000 });
-const meAcc = L.circle([0, 0], { radius: 1, color: '#4aa3f0', weight: 1, opacity: .6, fillOpacity: .1, interactive: false });
+const meAcc = L.circle([0, 0], { radius: 1, color: '#13294B', weight: 1.5, opacity: .8, fillColor: '#13294B', fillOpacity: .18, interactive: false, className: 'meAcc' });
 
 let following = false;
 function setFollow(on) {
@@ -449,11 +489,11 @@ function addTrackPoint(f) {
   // Start a new segment instead of drawing a straight line across roads we never recorded.
   if (last && (f.ts - last[2]) / 1000 > GAP_S && d > GAP_M) {
     S.track.push(null);
-    trackLine = L.polyline([], { color: '#4aa3f0', weight: 3, opacity: .85, dashArray: '6 6' }).addTo(gTrack);
+    newTrackSeg();
   } else if (last) trackStats.m += d;
   S.track.push([+f.lat.toFixed(7), +f.lon.toFixed(7), f.ts, Math.round(f.acc)]);
-  trackLine.addLatLng([f.lat, f.lon]);
-  persist();
+  trackLine.addLatLng([f.lat, f.lon]); trackCase.addLatLng([f.lat, f.lon]);
+  persist(); updateRec();
 }
 // Website: the browser stops the page (and GPS) when the screen goes off, so keep it on while recording.
 let wakeLock = null, hiddenAt = 0;
@@ -476,7 +516,7 @@ async function setTracking(on) {
   tracking = on;
   $('#btnTrack').classList.toggle('on', on);
   if (on) { S.track.push(null); trackStats.start = Date.now(); } // segment break marker
-  $('#recChip').classList.toggle('hidden', !on); updateRec();
+  $('#btnTrack').setAttribute('aria-pressed', on); updateRec();
   if (isNative && Cap.Plugins && Cap.Plugins.BackgroundGeolocation) {
     nativeBg = Cap.Plugins.BackgroundGeolocation;
     if (on) {
@@ -497,8 +537,8 @@ function drawTrack() {
   gTrack.clearLayers();
   const segs = []; let cur = [];
   for (const p of S.track) { if (!p) { if (cur.length) segs.push(cur); cur = []; } else cur.push([p[0], p[1]]); }
-  segs.forEach(s => L.polyline(s, { color: '#4aa3f0', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(gTrack));
-  trackLine = L.polyline(cur, { color: '#4aa3f0', weight: 3, opacity: .85, dashArray: '6 6' }).addTo(gTrack);
+  segs.forEach(s => newTrackSeg(s));
+  newTrackSeg(cur);
 }
 
 // ---------------------------------------------------------------- farm (spray areas) + 1.5 km buffer
@@ -507,16 +547,18 @@ function drawFarm() {
   gFarm.clearLayers(); farmPolys = null; farmBuffer = null;
   if (!S.farmGeo) return update3d();
   const polys = S.farmGeo.features.filter(f => f.geometry && /Polygon/.test(f.geometry.type));
+  L.geoJSON(S.farmGeo, { filter: f => /Polygon|LineString/.test(f.geometry?.type), interactive: false,
+    style: { color: '#4A7FD9', weight: 26, opacity: .35, fill: false, lineJoin: 'round' } }).addTo(gFarm);
   L.geoJSON(S.farmGeo, {
-    style: { color: '#34c77b', weight: 2, opacity: .9, fillColor: '#34c77b', fillOpacity: .07 },
-    pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 4, color: '#34c77b', weight: 2, fillOpacity: .6 })
+    style: { color: '#13294B', weight: 2.5, opacity: 1, fillColor: '#13294B', fillOpacity: .06 },
+    pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 5, color: '#fff', weight: 2.5, fillColor: '#13294B', fillOpacity: 1 })
   }).addTo(gFarm);
   if (polys.length) {
     try {
       farmPolys = turf.featureCollection(polys);
       const buf = turf.buffer(farmPolys, BUFFER_KM, { units: 'kilometers' });
       farmBuffer = buf.features.length > 1 ? buf.features.reduce((a, b) => { try { return turf.union(turf.featureCollection([a, b])) || a; } catch { return a; } }) : buf.features[0];
-      L.geoJSON(farmBuffer, { style: { color: '#f0a020', weight: 1.5, opacity: .8, dashArray: '2 7', lineCap: 'round', fill: false }, interactive: false }).addTo(gFarm);
+      L.geoJSON(farmBuffer, { style: { color: '#13294B', weight: 2, opacity: .75, dashArray: '2 8', lineCap: 'round', fill: false, className: 'bufLine' }, interactive: false }).addTo(gFarm);
     } catch (e) { console.warn('buffer failed', e); }
   }
   update3d();
@@ -811,11 +853,12 @@ function updateReviewBadge() {
 
 // ---------------------------------------------------------------- obstacle markers + lines
 function iconFor(f) {
-  const ty = TYPE[f.type] || TYPE.other, pole = f.type === 'pole', sz = pole ? 14 : 26;
-  const tag = f.height ? `<span class="hTag">${fmt(f.height, f.height % 1 ? 1 : 0)} m</span>` : '';
-  return L.divIcon({ className: 'obs-wrap', iconSize: [sz, sz],
-    html: `<div class="obs-marker${pole ? ' pole' : ''}" style="--c:${ty.color}">${pole ? '' : ty.svg}</div>${pole ? '' : tag}` });
+  const pole = f.type === 'pole', sz = pole ? 18 : 32, sym = SYM[f.type] || SYM.other;
+  const lbl = `${t(f.type)}${f.height ? ' ' + fmtL(f.height, f.height % 1 ? 1 : 0) + ' m' : ''}`;
+  return L.divIcon({ className: 'obs-wrap' + (pole ? ' isPole' : '') + (f.review ? ' isTodo' : ''), iconSize: [sz, sz],
+    html: `<div class="obs-marker${pole ? ' pole' : ''}"><svg viewBox="0 0 32 32" aria-hidden="true"><g class="cas">${sym}</g><g class="tpe">${sym}</g></svg></div><span class="obsLbl">${escapeHtml(lbl)}</span>` });
 }
+const lineColor = kind => kind === 'guy' ? '#4A7FD9' : null;   // null = the tape colour (CSS)
 const markerById = new Map();
 function drawFeatures() {
   gObs.clearLayers(); markerById.clear();
@@ -831,11 +874,14 @@ function lineLatLngs(l) {
 function drawLines() {
   gLines.clearLayers();
   for (const l of S.lines) {
-    L.polyline(lineLatLngs(l), { color: '#0d1013', weight: 8, opacity: .55, interactive: false }).addTo(gLines);
-    L.polyline(lineLatLngs(l), { color: LINE_COLORS[l.kind] || '#f5c400', weight: 3.5, opacity: 1 })
+    L.polyline(lineLatLngs(l), { color: '#fff', weight: 8, opacity: .95, interactive: false, className: 'trkCase' }).addTo(gLines);
+    const c = lineColor(l.kind);
+    L.polyline(lineLatLngs(l), { color: c || '#FF3D9A', weight: 3.5, opacity: 1, className: c ? '' : 'tapeLine' })
       .bindPopup(`<b>${t('lineKind_' + l.kind)}</b><br>${l.pointIds.length} ${t('poles')}`).addTo(gLines);
   }
-  activeLineDraft = L.polyline(lineMode ? lineLatLngs(lineMode) : [], { color: LINE_COLORS[lineMode?.kind] || '#f5c400', weight: 3.5, dashArray: '1 8', lineCap: 'round' }).addTo(gLines);
+  const dc = lineColor(lineMode?.kind);
+  if (lineMode && lineMode.pointIds.length > 1) L.polyline(lineLatLngs(lineMode), { color: '#fff', weight: 7, opacity: .8, interactive: false, className: 'trkCase' }).addTo(gLines);
+  activeLineDraft = L.polyline(lineMode ? lineLatLngs(lineMode) : [], { color: dc || '#FF3D9A', weight: 3.5, dashArray: '1 8', lineCap: 'round', className: dc ? '' : 'tapeLine' }).addTo(gLines);
 }
 function refreshAll() { drawFeatures(); drawLines(); updateStats(); $('#farmTitle').textContent = S.farm || ''; update3d(); }
 
@@ -848,7 +894,7 @@ async function openPopup(f, m) {
   const lineKind = f.lineId ? t('lineKind_' + (S.lines.find(l => l.id === f.lineId)?.kind || (lineMode?.id === f.lineId ? lineMode.kind : 'power'))) : '';
   const kv = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const html = `<div class="pop">
-    <div class="popHead"><span class="typeIc sm" style="--c:${ty.color}">${ty.svg}</span><div class="popTitle"><b>${t(f.type)}</b>${lineKind ? `<span>${lineKind}</span>` : ''}</div>${z ? `<span class="zone ${z}">${zoneLabel(z)}</span>` : ''}</div>
+    <div class="popHead"><span class="typeIc sm">${ty.svg}</span><div class="popTitle"><b>${t(f.type)}</b>${lineKind ? `<span>${lineKind}</span>` : ''}</div>${z ? `<span class="zone ${z}">${zoneLabel(z)}</span>` : ''}</div>
     <dl class="kv">${kv(t('heightShort'), f.height != null ? fmt(f.height) + ' m' : '—')}${kv(t('accLbl'), f.acc != null ? '±' + fmt(f.acc, 0) + ' m' : '—')}${kv(t('methodLbl'), methodLabel(f.method))}${f.width ? kv(t('width'), fmt(f.width) + ' m') : ''}</dl>
     <div class="mono coords">${f.lat.toFixed(6)}, ${f.lon.toFixed(6)}</div>
     ${f.srcName ? `<div class="src"><span>${t('srcLbl')}</span> ${escapeHtml(f.srcName)}${f.review ? ` <em>${t('toClassify')}</em>` : ''}</div>` : ''}
@@ -856,7 +902,7 @@ async function openPopup(f, m) {
     <div class="pbtns"><button data-a="edit">${t('edit')}</button><button data-a="move">${t('move')}</button><button data-a="del" class="danger">${t('del')}</button></div></div>`;
   // A standalone popup: binding one to the marker would add Leaflet's own click toggle, which closed
   // the popup again on every later tap (it opened once, then never again).
-  const pop = L.popup({ autoPanPaddingTopLeft: [12, 72], autoPanPaddingBottomRight: [68, 110], maxWidth: 300, offset: [0, f.type === 'pole' ? 0 : -6] })
+  const pop = L.popup({ autoPanPaddingTopLeft: [12, 140], autoPanPaddingBottomRight: [70, ($('#dock').offsetHeight || 0) + 16], maxWidth: 300, offset: [0, f.type === 'pole' ? -2 : -10] })
     .setLatLng(m.getLatLng()).setContent(html).openOn(map);
   const el = pop.getElement();
   el.querySelector('[data-a=edit]').onclick = () => { map.closePopup(); openSheet(f.type, f); };
@@ -911,19 +957,14 @@ function undo() {
 
 // ---------------------------------------------------------------- line mode
 let lineMode = null; // {id, kind, pointIds}
-function startLine() {
-  if (lineMode) return finishLine();
-  const kind = confirm(t('lineChooseKind')) ? 'power' : 'guy';
+function startLine(kind = selLine) {
+  if (lineMode) return;
   lineMode = { id: uid(), kind, pointIds: [], ts: Date.now(), op: S.operator };
-  $('#btnLine').classList.add('on-line');
-  $('#lineBanner').classList.remove('hidden');
   updateLineBanner(); toast(t('lineStart'), 2500);
 }
 function updateLineBanner() {
+  renderDock();
   if (!lineMode) return;
-  $('#lineBannerTitle').textContent = t('lineKind_' + lineMode.kind);
-  $('#lineBannerCount').textContent = lineMode.pointIds.length ? `${lineMode.pointIds.length} ${t('poles')}` : t('lineHint');
-  $('#lineBanner').style.setProperty('--c', LINE_COLORS[lineMode.kind]);
   drawLines();
 }
 function finishLine(cancel = false) {
@@ -936,24 +977,81 @@ function finishLine(cancel = false) {
     S.features.forEach(f => { if (f.lineId === lineMode.id) delete f.lineId; });
   }
   lineMode = null; gBand.clearLayers();
-  $('#btnLine').classList.remove('on-line'); $('#lineBanner').classList.add('hidden');
-  persist(); refreshAll();
+  persist(); refreshAll(); renderDock();
+}
+
+// ---------------------------------------------------------------- dock: Point | Line | Offset, type tiles, mark button
+let dockMode = 'point', selType = 'pole', selLine = 'power';
+function renderDock() {
+  $$('#modeSeg button').forEach(b => { const on = b.dataset.mode === dockMode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const pal = $('#palette'); pal.innerHTML = '';
+  const lineDock = dockMode === 'line';
+  const items = lineDock ? ['power', 'guy'].map(k => ({ id: k, svg: LINE_ICONS[k], label: t('lineKind_' + k) }))
+                         : TYPES.filter(ty => !ty.retired).map(ty => ({ id: ty.id, svg: ty.svg, label: t(ty.id) }));
+  pal.classList.toggle('two', lineDock);
+  const cur = lineDock ? (lineMode ? lineMode.kind : selLine) : selType;
+  items.forEach((it, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pbtn' + (it.id === cur ? ' on' : '');
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', it.id === cur); b.style.setProperty('--i', i);
+    b.innerHTML = `<span class="ic">${it.svg}</span><span class="lb">${it.label}</span>${lineDock ? '' : `<span class="cnt hidden" data-cnt="${it.id}"></span>`}`;
+    b.onclick = () => {
+      if (lineDock) { selLine = it.id; if (lineMode) { lineMode.kind = it.id; drawLines(); } }
+      else selType = it.id;
+      renderDock();
+    };
+    pal.appendChild(b);
+  });
+  const st = $('#lineStatus'), showSt = lineDock && !!lineMode;
+  st.classList.toggle('hidden', !showSt);
+  if (showSt) {
+    $('#lineStatusTitle').textContent = t('lineKind_' + lineMode.kind);
+    $('#lineStatusCount').textContent = lineMode.pointIds.length ? t('lineStatusPts').replace('{n}', lineMode.pointIds.length) : t('lineHint');
+  }
+  const ty = t(selType).toLowerCase();
+  $('#btnMark').textContent = lineDock ? t('markPole').replace('{n}', (lineMode ? lineMode.pointIds.length : 0) + 1)
+    : dockMode === 'offset' ? t('markOffset').replace('{type}', ty) : t('markType').replace('{type}', ty);
+  $$('#dock .seg2 button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === S.lang));
+  drawBars();
+}
+function setDockMode(m) { dockMode = m; renderDock(); }
+function markNow() {
+  if (is3d) exit3d();
+  if (dockMode === 'line') { if (!lineMode) startLine(selLine); openSheet('pole', null, 'gps', true); }
+  else if (dockMode === 'offset') openSheet(selType, null, 'bearing');
+  else openSheet(selType);
+}
+// Keep the map chrome (toast, attribution, popups) clear of the dock and hide it under the sheets.
+function syncChrome() {
+  const open = ['#sheet', '#menu', '#list', '#review'].some(s => !$(s).classList.contains('hidden'));
+  document.body.classList.toggle('sheetOpen', open);
+  const h = open || is3d || document.body.classList.contains('picking') ? 0 : ($('#dock').offsetHeight || 0);
+  document.documentElement.style.setProperty('--dockH', h + 'px');
+}
+const fmtL = (n, d = 1) => { const s = fmt(n, d); return S.lang === 'pt' ? s.replace('.', ',') : s; };
+function dms(lat, lon) {
+  const one = (v, pos, neg) => { const a = Math.abs(v), d = Math.floor(a), mf = (a - d) * 60, m = Math.floor(mf), sec = Math.round((mf - m) * 60);
+    let [d2, m2, s2] = [d, m, sec];
+    if (s2 === 60) { s2 = 0; m2++; } if (m2 === 60) { m2 = 0; d2++; }
+    return `${d2}°${String(m2).padStart(2, '0')}′${String(s2).padStart(2, '0')}″ ${v < 0 ? neg : pos}`; };
+  return `${one(lat, 'N', 'S')}, ${one(lon, 'E', S.lang === 'pt' ? 'O' : 'W')}`;
 }
 
 // ---------------------------------------------------------------- capture sheet
 let cap = null; // {type, editing, method, pos:{lat,lon,acc}, photos:[{id,blob}]}
-function openSheet(type, editing = null) {
+function openSheet(type, editing = null, method = 'gps', toLine = false) {
   closeAllSheets();
   cap = { type, editing, method: 'gps', pos: editing ? { lat: editing.lat, lon: editing.lon, acc: editing.acc } : null,
-          photos: [], keepPhotos: editing ? [...(editing.photos || [])] : [] };
+          photos: [], keepPhotos: editing ? [...(editing.photos || [])] : [], toLine: !editing && toLine && !!lineMode };
   const ty = TYPE[type];
-  const ic = $('#sheetIcon'); ic.innerHTML = ty.svg; ic.style.setProperty('--c', ty.color);
-  $('#sheetTitle').textContent = t(type);
-  $('#sheetSub').textContent = editing ? t('sheetSubEdit') : (lineMode ? t('lineKind_' + lineMode.kind) + ' · #' + (lineMode.pointIds.length + 1) : t('sheetSub'));
+  const ic = $('#sheetIcon'); ic.innerHTML = ty.svg;
+  $('#sheetTitle').textContent = t(type) + (cap.toLine ? ` · nº ${lineMode.pointIds.length + 1}` : '');
+  $('#sheetSub').textContent = editing ? t('sheetSubEdit') : (cap.toLine ? t('lineKind_' + lineMode.kind) : t('sheetSub'));
+  $('#sheet').classList.toggle('editing', !!editing);
+  $('#sheet .more').open = !!(editing && (editing.width || editing.notes));
   const tp = $('#sheetTypePick'); tp.innerHTML = ''; tp.classList.toggle('hidden', !editing);
   if (editing) tp.appendChild(typePick(type, id => {
     cap.type = id; const t2 = TYPE[id];
-    ic.innerHTML = t2.svg; ic.style.setProperty('--c', t2.color); $('#sheetTitle').textContent = t(id);
+    ic.innerHTML = t2.svg; $('#sheetTitle').textContent = t(id);
   }));
   $('#inHeight').value = editing?.height ?? (lastHeight[type] ?? '');
   $('#inWidth').value = editing?.width ?? '';
@@ -962,18 +1060,23 @@ function openSheet(type, editing = null) {
   $('#mapPickStatus').textContent = ''; $('#bearingStatus').textContent = '';
   $('#inBearing').value = ''; $('#inDist').value = '';
   resetCaptureVisuals();
-  renderThumbs(); setMethod(editing ? (editing.method.split('+')[0] || 'gps') : 'gps');
-  $('#sheet').classList.remove('hidden'); $('#lineBanner').classList.add('hidden'); moveTabInd();
+  const m0 = editing ? (editing.method.split('+')[0] || 'gps') : method;
+  renderThumbs(); setMethod(['gps', 'map', 'bearing'].includes(m0) ? m0 : 'map');
+  $('#sheet').classList.remove('hidden'); moveTabInd();
   updateSaveBtn();
-  // auto-start averaging for fast pole capture
-  if (!editing) { if (isDesk()) { setMethod('map'); startTapPick(); } else startAvg(); }
+  // a new point starts averaging straight away (desktop: click the spot instead)
+  if (!editing && method === 'gps') { if (isDesk()) { setMethod('map'); startTapPick(); } else startAvg(); }
 }
 const lastHeight = {};
 function setMethod(m) {
   cap.method = m;
   $$('#methodTabs .tab').forEach(b => b.classList.toggle('active', b.dataset.m === m));
   $$('#sheet .pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== m));
-  moveTabInd();
+  const live = m === 'gps' && !cap.editing;
+  $('#sheet').classList.toggle('mode-gps', live);
+  $('#capHelp').textContent = live ? t('autoDropHelp') : ''; $('#capHelp').classList.toggle('hidden', !live);
+  $('#btnUseMap').classList.toggle('hidden', m === 'map');
+  moveTabInd(); updateSaveBtn();
   if (m !== 'gps') stopAvg();
   if (m === 'bearing') prepBearing();
 }
@@ -982,7 +1085,12 @@ function moveTabInd() {
   if (!a || !ind || !a.offsetWidth) return;
   ind.style.width = a.offsetWidth + 'px'; ind.style.transform = 'translateX(' + a.offsetLeft + 'px)';
 }
-function updateSaveBtn() { $('#btnSave').disabled = !(cap && cap.pos); }
+function updateSaveBtn() {
+  const b = $('#btnSave'); b.disabled = !(cap && cap.pos);
+  const live = !!(cap && cap.method === 'gps' && !cap.editing);
+  b.classList.toggle('outline', live);
+  b.textContent = live && cap.pos && cap.pos.acc != null ? t('saveNowAt').replace('{a}', fmtL(cap.pos.acc, 1)) : t('save');
+}
 // ---------------------------------------------------------------- how-to tour + demo video
 // Six short cards shown on first launch and from Menu > How to use; the video plays in its own overlay.
 const TOUR_ICONS = [
@@ -1018,19 +1126,17 @@ function openVideo() {
 }
 function closeVideo() { const v = $('#tourVideo'); try { v.pause(); } catch {} $('#videoBox').classList.add('hidden'); }
 
-function closeAllSheets() { reviewNote = ''; ['#sheet', '#menu', '#list', '#review'].forEach(s => $(s).classList.add('hidden')); if (lineMode) $('#lineBanner').classList.remove('hidden'); stopAvg(); stopCompass(); cancelTapPick(); clearPreview(); }
+function closeAllSheets() { reviewNote = ''; ['#sheet', '#menu', '#list', '#review'].forEach(s => $(s).classList.add('hidden')); stopAvg(); stopCompass(); cancelTapPick(); clearPreview(); }
 
 // GPS averaging (weighted by 1/acc²)
 let avg = null;
+const AVG_N = 30, AVG_TARGET = 1.5, AVG_MIN = 5, RING_PX = 36;   // samples, metres, samples, px per metre on the ring
 function startAvg() {
-  if (avg) return stopAvg();
-  const secs = +$('#avgSecs').value || 10;
-  avg = { samples: [], end: Date.now() + secs * 1000, secs };
-  $('#btnAvg').textContent = t('stopAvg');
+  if (avg) stopAvg();
+  avg = { samples: [] };
   if (fix && Date.now() - fix.ts < 3000) avg.samples.push(fix);
-  const listener = f => { avg && avg.samples.push(f); renderAvg(); };
+  const listener = f => { if (!avg) return; avg.samples.push(f); renderAvg(); };
   avg.listener = listener; fixListeners.add(listener);
-  avg.timer = setInterval(() => { renderAvg(); if (Date.now() >= avg.end) stopAvg(); }, 250);
   renderAvg();
 }
 function computeAvg(samples) {
@@ -1042,19 +1148,22 @@ function computeAvg(samples) {
   return { lat, lon, acc: Math.max(bestAcc / Math.sqrt(samples.length), Math.min(spread, bestAcc)), spread };
 }
 function renderAvg() {
-  if (!avg) return;
-  const left = Math.max(0, (avg.end - Date.now()) / 1000);
-  if (!avg.samples.length) { $('#avgStatus').textContent = `${t('noFix')} · ${left.toFixed(0)}s`; drawRing(1 - left / avg.secs, null); return; }
+  if (!avg || !cap) return;
+  const n = avg.samples.length;
+  if (!n) { $('#avgStatus').textContent = t('noFix'); drawRing(0, null); return; }
   const r = computeAvg(avg.samples);
   cap.pos = { lat: r.lat, lon: r.lon, acc: r.acc }; cap.method = 'gps';
-  $('#avgStatus').textContent = `${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}\n${avg.samples.length} ${t('samples')} · ${t('spread')} ${fmt(r.spread)} m · ${left.toFixed(0)}s`;
-  drawRing(1 - left / avg.secs, r.acc); drawScatter(avg.samples, r);
+  const full = n >= AVG_N;
+  $('#avgStatus').textContent = (full ? t('avgFull') : t('avgStatus')).replace('{t}', fmtL(AVG_TARGET, 1)).replace('{n}', n).replace('{m}', AVG_N);
+  $('#sheetSub').textContent = dms(r.lat, r.lon);
+  drawRing(Math.min(1, n / AVG_N), r.acc, avg.samples[n - 1], r);
   updateSaveBtn(); showPreview();
+  if (r.acc <= AVG_TARGET && n >= AVG_MIN) { const a = r.acc; saveCapture().then(() => toast(t('autoSaved').replace('{a}', fmtL(a, 1)), 2200)); return; }
+  if (full) stopAvg();   // ring is full: keep the result and let the operator save it
 }
 function stopAvg() {
   if (!avg) return;
-  clearInterval(avg.timer); fixListeners.delete(avg.listener); avg = null;
-  $('#btnAvg').textContent = t('startAvg');
+  fixListeners.delete(avg.listener); avg = null;
 }
 
 // Pick on map (crosshair + tap)
@@ -1173,14 +1282,15 @@ async function saveCapture() {
     Object.assign(cap.editing, data, { review: false });
   } else {
     const f = { id: uid(), ts: Date.now(), op: S.operator, ...data };
-    if (lineMode) { f.lineId = lineMode.id; lineMode.pointIds.push(f.id); }
+    if (cap.toLine && lineMode) { f.lineId = lineMode.id; lineMode.pointIds.push(f.id); }
     S.features.push(f); S.undo.push({ op: 'add', id: f.id });
   }
   const savedPos = { lat: data.lat, lon: data.lon }, savedType = cap.type, wasEdit = !!cap.editing, newId = wasEdit ? cap.editing.id : S.features[S.features.length - 1].id;
+  const toLine = cap.toLine;
   persist(); closeAllSheets(); refreshAll(); updateLineBanner();
-  celebrate(savedPos, savedType, wasEdit ? null : newId);
-  if (lineMode && fix) map.panTo([fix.lat, fix.lon]);
-  toast(lineMode && !cap.editing ? `${t('addToLine')} (${lineMode.pointIds.length})` : t('saved'));
+  celebrate(savedPos, savedType, wasEdit ? null : newId, toLine);
+  if (toLine && fix) map.panTo([fix.lat, fix.lon]);
+  toast(toLine ? `${t('addToLine')} (${lineMode.pointIds.length})` : t('saved'));
   cap = null;
 }
 
@@ -1282,7 +1392,7 @@ function updateStats() {
   const tile = (n, unit, lbl) => `<div class="stat"><b>${n}<small>${unit}</small></b><span>${lbl}</span></div>`;
   $('#stats').innerHTML = tile(S.features.length, '', t('statObs')) + tile(S.lines.length, ' · ' + (lineM / 1000).toFixed(1) + ' km', t('statLines'))
     + tile((trackStats.m / 1000).toFixed(1), ' km', t('statTrack'));
-  $('#coach').classList.toggle('hidden', S.features.length > 0);
+  $('#countText').textContent = S.features.length;
   updateReviewBadge();
 }
 function openList() {
@@ -1314,41 +1424,23 @@ const accColor = a => ({ green: '#34c77b', orange: '#f0a020', red: '#f0503c' })[
 
 function resetCaptureVisuals() {
   drawRing(0, null);
-  const c = $('#avgScatter'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
   $('#accWarn').classList.add('hidden'); $('#dupWarn').classList.add('hidden');
   $('#roseLive').classList.add('hidden'); setRose('#roseArrow', 0);
   if (cap) cap.panned = false;
 }
-function drawRing(frac, acc) {
-  const C = 2 * Math.PI * 52, fg = $('#ringFg');
-  fg.style.strokeDashoffset = C * (1 - Math.max(0, Math.min(1, frac)));
-  fg.style.stroke = accColor(acc);
-  $('#ringAcc').textContent = acc == null ? '…' : '±' + (acc < 10 ? acc.toFixed(1) : acc.toFixed(0));
-  $('#ringAcc').style.color = accColor(acc);
-}
-function drawScatter(samples, r) {
-  const c = $('#avgScatter'), g = c.getContext('2d'), W = c.width, H = c.height, cx = W / 2, cy = H / 2;
-  g.clearRect(0, 0, W, H);
-  const mLon = 111320 * Math.cos(r.lat * Math.PI / 180), mLat = 110540;
-  const pts = samples.map(p => [(p.lon - r.lon) * mLon, (p.lat - r.lat) * mLat]);
-  const R = Math.max(2, r.acc, ...pts.map(([x, y]) => Math.hypot(x, y))) * 1.25;
-  const k = (W / 2 - 8) / R;
-  // range rings every "nice" step
-  const step = R > 20 ? 10 : R > 8 ? 5 : R > 4 ? 2 : 1;
-  g.strokeStyle = cssVar('--line'); g.lineWidth = 1.5; g.fillStyle = cssVar('--muted'); g.font = '600 17px -apple-system, sans-serif';
-  for (let d = step; d <= R; d += step) { g.beginPath(); g.arc(cx, cy, d * k, 0, 2 * Math.PI); g.stroke(); }
-  g.fillText(step + ' m', cx + step * k + 3, cy - 3);
-  // accuracy circle
-  g.beginPath(); g.arc(cx, cy, r.acc * k, 0, 2 * Math.PI);
-  g.fillStyle = accColor(r.acc) + '33'; g.fill(); g.strokeStyle = accColor(r.acc); g.lineWidth = 2; g.stroke();
-  // samples (older = fainter)
-  pts.forEach(([x, y], i) => {
-    g.beginPath(); g.arc(cx + x * k, cy - y * k, 5, 0, 2 * Math.PI);
-    g.fillStyle = `rgba(74,163,240,${0.25 + 0.75 * (i + 1) / pts.length})`; g.fill();
-  });
-  // averaged centre
-  g.strokeStyle = cssVar('--text'); g.lineWidth = 3; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(cx - 12, cy); g.lineTo(cx + 12, cy); g.moveTo(cx, cy - 12); g.lineTo(cx, cy + 12); g.stroke();
+function drawRing(frac, acc, last, r) {
+  const C = 2 * Math.PI * 128, fg = $('#ringFg');
+  fg.style.strokeDasharray = C; fg.style.strokeDashoffset = C * (1 - Math.max(0, Math.min(1, frac)));
+  $('#ringAcc').textContent = acc == null ? '…' : `±${fmtL(acc, acc < 10 ? 1 : 0)} m`;
+  $('#ringSvg').classList.toggle('hit', acc != null && acc <= AVG_TARGET);
+  const ac = $('#ringAccC'); ac.setAttribute('r', acc == null ? 0 : Math.max(6, Math.min(122, acc * RING_PX)));
+  const dot = $('#ringDot');
+  if (last && r) {   // where the newest sample landed, relative to the average (same scale as the circles)
+    const mLon = 111320 * Math.cos(r.lat * Math.PI / 180), mLat = 110540;
+    let x = (last.lon - r.lon) * mLon * RING_PX, y = -(last.lat - r.lat) * mLat * RING_PX;
+    const d = Math.hypot(x, y); if (d > 118) { x *= 118 / d; y *= 118 / d; }
+    dot.setAttribute('cx', 140 + x); dot.setAttribute('cy', 140 + y); dot.style.opacity = 1;
+  } else dot.style.opacity = 0;
 }
 function setRose(sel, deg) { const el = $(sel); if (el) el.style.transform = `rotate(${deg}deg)`; }
 (function buildRoseTicks() {
@@ -1367,9 +1459,9 @@ function showPreview(forcePan = false) {
   clearPreview();
   if (!cap?.pos) return;
   const ty = TYPE[cap.type], ll = [cap.pos.lat, cap.pos.lon];
-  if (cap.pos.acc) L.circle(ll, { radius: cap.pos.acc, color: accColor(cap.pos.acc), weight: 2, fillOpacity: .15, interactive: false }).addTo(gPreview);
-  if (cap.pos.from) L.polyline([cap.pos.from, ll], { color: '#f5c400', weight: 2.5, dashArray: '1 7', lineCap: 'round', interactive: false }).addTo(gPreview);
-  L.marker(ll, { interactive: false, icon: L.divIcon({ className: '', iconSize: [26, 26], html: `<div class="ghostMk" style="--c:${ty.color}"></div>` }) }).addTo(gPreview);
+  if (cap.pos.acc) L.circle(ll, { radius: cap.pos.acc, color: '#13294B', weight: 1.5, fillColor: '#13294B', fillOpacity: .18, interactive: false }).addTo(gPreview);
+  if (cap.pos.from) L.polyline([cap.pos.from, ll], { color: '#FF3D9A', className: 'tapeLine', weight: 2.5, dashArray: '1 7', lineCap: 'round', interactive: false }).addTo(gPreview);
+  L.marker(ll, { interactive: false, icon: L.divIcon({ className: '', iconSize: [26, 26], html: `<div class="ghostMk"></div>` }) }).addTo(gPreview);
   // accuracy banner
   const w = $('#accWarn'), cls = accClass(cap.pos.acc);
   if (!cls || cap.method === 'map') w.classList.add('hidden');
@@ -1392,20 +1484,19 @@ function showPreview(forcePan = false) {
   } else if ((forcePan || !cap.panned) && !$('#sheet').classList.contains('hidden')) {
     cap.panned = true;
     if (map.getZoom() < 17) map.setView(ll, 18, { animate: false });
-    const pt = map.latLngToContainerPoint(ll), sheetH = $('#sheet').offsetHeight;
-    const top = 64, targetY = Math.max(top + 20, (top + window.innerHeight - sheetH) / 2);
+    const pt = map.latLngToContainerPoint(ll), sheetH = $('#sheet .capPanel').offsetHeight;
+    const top = 120, targetY = Math.max(top + 20, (top + window.innerHeight - sheetH) / 2);
     map.panBy([pt.x - window.innerWidth / 2, pt.y - targetY], { animate: true });
   }
 }
 
-function celebrate(pos, type, newId) {
-  haptic(lineMode ? 'MEDIUM' : 'HEAVY');
-  const ty = TYPE[type], fl = $('#flash');
-  fl.style.borderColor = ty.color; fl.querySelector('.flashIc').style.color = ty.color;
-  $('#flashTxt').textContent = t(type) + (lineMode && newId ? ` · #${lineMode.pointIds.length}` : '');
+function celebrate(pos, type, newId, toLine) {
+  haptic(toLine ? 'MEDIUM' : 'HEAVY');
+  const fl = $('#flash');
+  $('#flashTxt').textContent = t(type) + (toLine && newId && lineMode ? ` · nº ${lineMode.pointIds.length}` : '');
   fl.classList.remove('hidden'); fl.style.animation = 'none'; void fl.offsetHeight; fl.style.animation = '';
   clearTimeout(fl._t); fl._t = setTimeout(() => fl.classList.add('hidden'), 950);
-  const rp = L.marker([pos.lat, pos.lon], { interactive: false, icon: L.divIcon({ className: '', iconSize: [20, 20], html: `<div class="ripple" style="--c:${ty.color}"></div>` }) }).addTo(map);
+  const rp = L.marker([pos.lat, pos.lon], { interactive: false, icon: L.divIcon({ className: '', iconSize: [20, 20], html: `<div class="ripple"></div>` }) }).addTo(map);
   setTimeout(() => map.removeLayer(rp), 1500);
   if (newId) { const el = markerById.get(newId)?.getElement()?.querySelector('.obs-marker'); el?.classList.add('pop'); }
   updateBand();
@@ -1416,14 +1507,13 @@ function updateBand() {
   if (!lineMode || !fix || !lineMode.pointIds.length) return;
   const last = S.features.find(f => f.id === lineMode.pointIds[lineMode.pointIds.length - 1]); if (!last) return;
   const d = turf.distance([last.lon, last.lat], [fix.lon, fix.lat], { units: 'meters' });
-  L.polyline([[last.lat, last.lon], [fix.lat, fix.lon]], { color: LINE_COLORS[lineMode.kind], weight: 3, dashArray: '2 8', opacity: .9, interactive: false })
+  L.polyline([[last.lat, last.lon], [fix.lat, fix.lon]], { color: lineColor(lineMode.kind) || '#FF3D9A', className: lineColor(lineMode.kind) ? '' : 'tapeLine', weight: 3, dashArray: '2 8', opacity: .9, interactive: false })
     .bindTooltip(`${d.toFixed(0)} m ${t('fromLast')}`, { permanent: true, direction: 'center', className: 'bandTip' }).addTo(gBand);
 }
 
 function updateRec() {
-  if (!tracking) return;
-  const sec = Math.floor((Date.now() - trackStats.start) / 1000);
-  $('#recText').textContent = `REC ${(trackStats.m / 1000).toFixed(2)} km · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  $('#recText').textContent = `${fmtL(trackStats.m / 1000, 1)} km`;
+  $('#recLbl').textContent = t(tracking ? 'statTrackOn' : 'statTrackOff');
 }
 setInterval(updateRec, 1000);
 
@@ -1456,23 +1546,24 @@ function applyTheme(animate) {
   if (animate) { root.classList.add('themeSwitch'); clearTimeout(applyTheme.t); applyTheme.t = setTimeout(() => root.classList.remove('themeSwitch'), 450); }
   root.dataset.scheme = scheme;
   try { localStorage.setItem('fs-theme', mode); } catch {}
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scheme === 'light' ? '#f2f4f6' : '#0d1013');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scheme === 'light' ? '#EEF3F1' : '#0E1F3A');
   $$('#themeSeg button').forEach(b => { const on = b.dataset.theme === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
 }
 lightMQ.addEventListener?.('change', () => { if ((S.theme || 'auto') === 'auto') applyTheme(true); });
+function applyTape() {
+  const c = TAPES.includes(S.tape) ? S.tape : TAPES[0];
+  document.documentElement.style.setProperty('--tape', c);
+  try { localStorage.setItem('fs-tape', c); } catch {}
+  $$('#tapeSeg button').forEach(b => { const on = b.dataset.tape === c; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+}
 
 function applyLang() {
   document.documentElement.lang = S.lang;
   $('#btnLang').textContent = S.lang === 'en' ? 'PT' : 'EN';
   $$('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
-  const pal = $('#palette'); pal.innerHTML = '';
-  TYPES.filter(ty => !ty.retired).forEach((ty, i) => {
-    const b = document.createElement('button'); b.className = 'pbtn'; b.style.setProperty('--c', ty.color); b.style.setProperty('--i', i);
-    b.innerHTML = `<span class="ic">${ty.svg}</span><span class="lb">${t(ty.id)}</span><span class="cnt hidden" data-cnt="${ty.id}"></span>`;
-    b.onclick = () => openSheet(ty.id);
-    pal.appendChild(b);
-  });
-  updateLineBanner(); updateStats();
+  $$('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+  updateLineBanner(); updateStats(); updateRec(); refreshAll();
+  if (cap) { updateSaveBtn(); renderAvg(); }
   if (!fix) $('#gpsText').textContent = t(gpsDenied ? 'gpsOff' : 'gpsWait');
   if (!$('#tour').classList.contains('hidden')) renderTour();
   if (!$('#gpsBanner').classList.contains('hidden')) showGpsHelp();
@@ -1491,10 +1582,19 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
   if (e.ctrlKey || e.metaKey) return;
   const n = parseInt(e.key, 10), active = TYPES.filter(ty => !ty.retired);
-  if (n >= 1 && n <= active.length && !is3d) { e.preventDefault(); openSheet(active[n - 1].id); }
+  if (n >= 1 && n <= active.length && !is3d) { e.preventDefault(); selType = active[n - 1].id; dockMode = dockMode === 'line' ? 'point' : dockMode; renderDock(); markNow(); }
 });
 function wire() {
   $('#btnLang').onclick = () => { S.lang = S.lang === 'en' ? 'pt' : 'en'; applyLang(); persist(); };
+  $$('#dock .seg2 button').forEach(b => b.onclick = () => { if (S.lang !== b.dataset.lang) $('#btnLang').click(); });
+  $$('#modeSeg button').forEach(b => b.onclick = () => setDockMode(b.dataset.mode));
+  $('#btnMark').onclick = markNow;
+  $('#btnCount').onclick = openList;
+  $('#btnQuickKmz').onclick = exportKmz;
+  $('#btnSheetCancel').onclick = () => { closeAllSheets(); cap = null; };
+  $('#btnUseMap').onclick = () => { setMethod('map'); startTapPick(); };
+  $$('#tapeSeg button').forEach(b => b.onclick = () => { S.tape = b.dataset.tape; applyTape(); persist(); });
+  $('#dockGrab').onclick = () => { const c = $('#dock').classList.toggle('collapsed'); $('#dockGrab').setAttribute('aria-expanded', !c); syncChrome(); };
   $$('#themeSeg button').forEach(b => b.onclick = () => { S.theme = b.dataset.theme; applyTheme(true); persist(); });
   $('#btnMenu').onclick = () => { closeAllSheets(); $('#inFarm').value = S.farm; $('#inOperator').value = S.operator; $('#inDecl').value = S.decl; updateStats(); $('#menu').classList.remove('hidden'); };
   $('#btnMenuClose').onclick = closeAllSheets;
@@ -1515,12 +1615,10 @@ function wire() {
   };
   $('#btn3d').onclick = toggle3d;
   $('#btnTrack').onclick = () => setTracking(!tracking);
-  $('#btnLine').onclick = startLine;
   $('#btnLineFinish').onclick = () => finishLine(false);
   $('#btnLineCancel').onclick = () => finishLine(true);
   $('#btnUndo').onclick = undo;
   $$('#methodTabs .tab').forEach(b => b.onclick = () => setMethod(b.dataset.m));
-  $('#btnAvg').onclick = startAvg;
   $('#btnPickMap').onclick = startTapPick;
   $('#btnTapCancel').onclick = () => cancelTapPick(true);
   $('#btnCompass').onclick = startCompass;
@@ -1552,7 +1650,7 @@ function wire() {
     if (!confirm(t('confirmNew'))) return;
     if (tracking) await setTracking(false);
     Object.assign(S, { features: [], lines: [], track: [], undo: [] }); lineMode = null; trackStats.m = 0; gBand.clearLayers();
-    $('#lineBanner').classList.add('hidden'); $('#btnLine').classList.remove('on-line');
+    renderDock();
     await DB.clear('photos'); persist(); drawTrack(); refreshAll(); closeAllSheets();
   };
 }
@@ -1566,7 +1664,15 @@ function wire() {
   } catch (e) { console.warn(e); }
   recomputeTrackStats();
   if (S.basemap && S.basemap !== 'sat') setBasemap(S.basemap);
-  wire(); applyTheme(false); applyLang(); drawFarm(); drawTrack(); refreshAll();
+  wire(); applyTheme(false); applyTape(); applyLang(); drawFarm(); drawTrack(); refreshAll();
+  // dock height / open sheets drive --dockH and body.sheetOpen
+  const mo = new MutationObserver(syncChrome);
+  ['#sheet', '#menu', '#list', '#review', '#map3d'].forEach(sel => mo.observe($(sel), { attributes: true, attributeFilter: ['class'] }));
+  mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  if (window.ResizeObserver) new ResizeObserver(syncChrome).observe($('#dock'));
+  syncChrome();
+  const zcls = () => { const z = map.getZoom(), c = map.getContainer().classList; c.toggle('zl16', z >= 16); c.toggle('zl18', z >= 18); };
+  map.on('zoomend', zcls); zcls();
   if (isDesk()) L.control.zoom({ position: 'bottomright' }).addTo(map);
   if (S.features.length) map.fitBounds(L.featureGroup([...markerById.values()]).getBounds(), { padding: [40, 40], maxZoom: 17 });
   let seenTour = false; try { seenTour = localStorage.getItem('fs-tour') === 'done'; } catch {}
@@ -1577,4 +1683,4 @@ function wire() {
 })();
 
 // expose for tests
-window.__scout = { S, buildKml, computeAvg, zoneOf, map, map3d: () => map3d, addTrackPoint, trackStats, me: () => mePos, heading: () => meHeading };
+window.__scout = { S, buildKml, computeAvg, zoneOf, map, map3d: () => map3d, addTrackPoint, trackStats, me: () => mePos, heading: () => meHeading, cap: () => cap, lineMode: () => lineMode };
