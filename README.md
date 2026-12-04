@@ -7,7 +7,7 @@ App de scouting de obstáculos para o processo de mapeamento da Pyka (Step 4). I
 
 ## Features
 - Obstacle types: power pole, tower, irrigation pivot, building, other
-- 3 ways to mark: **GPS averaging** (5–30 s, accuracy-weighted), **pick on satellite map**, **bearing + distance** (compass + rangefinder)
+- 3 ways to mark, picked at the bottom of the map: **Point** (GPS averaging up to 30 samples, accuracy-weighted; the pin drops on its own at ±1.5 m, or save it as it is; on the averaging screen you can also place it on the satellite image), **Line** (mark the poles of a power line or guy wire in order), **Offset** (bearing + distance with compass and rangefinder)
 - **Line mode**: poles saved in sequence become a Power Line (or Guy Wire) LineString
 - Height AGL, width, notes, photos per obstacle
 - **Scout track** recording (keeps running with the screen off in the iOS app)
