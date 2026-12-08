@@ -166,7 +166,7 @@
 <section id="menu" class="sheet hidden">
   <div class="sheet-head brand">
     <img src="icon-512.png" class="logo" alt="">
-    <div class="headTxt"><h2>Field Scout</h2><span>v2.2 · 23 nov 2026 · Pyka mapping, Step 4</span></div>
+    <div class="headTxt"><h2>Field Scout</h2><span>v2.3 · 8 dez 2026 · Pyka mapping, Step 4</span></div>
     <button id="btnMenuClose" class="x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
 
@@ -203,6 +203,11 @@
     <button id="btnClearFarm" class="rowBtn"><span class="rIc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></span><span data-i18n="clearFarm"></span></button>
   </div>
 
+  <h3 class="secTitle" data-i18n="secAreas"></h3>
+  <div class="card rows">
+    <button id="btnAreas" class="rowBtn"><span class="rIc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z"/><path d="M10 5v14M7 8v8M14 8v8M17.5 8v8"/></svg></span><span data-i18n="planAreas"></span><em id="areasBadge" class="badge hidden"></em><svg viewBox="0 0 24 24" aria-hidden="true" class="chev"><path d="m9 6 6 6-6 6"/></svg></button>
+  </div>
+
   <h3 class="secTitle" data-i18n="secLook"></h3>
   <div class="seg" id="themeSeg" role="radiogroup">
     <button type="button" role="radio" data-theme="auto"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M12 7.5a4.5 4.5 0 0 1 0 9z" class="fill"/><circle cx="12" cy="12" r="4.5"/></svg><span data-i18n="themeAuto"></span></button>
@@ -219,6 +224,25 @@
   </div>
 
   <button id="btnNew" class="btn danger wide" data-i18n="newSession"></button>
+</section>
+
+<!-- Mapping areas (Pelican 2) -->
+<section id="areas" class="sheet hidden">
+  <div class="sheet-head"><div class="headTxt"><h2 data-i18n="areasTitle"></h2><span data-i18n="areasSub"></span></div><button id="btnAreasClose" class="x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p class="areasHint" data-i18n="areasHint"></p>
+  <div id="areasNoFarm" class="warn orange hidden" data-i18n="areasNeedFarm"></div>
+  <div id="areasStale" class="warn orange hidden" data-i18n="areasStale"></div>
+  <div class="card form">
+    <div class="grid2">
+      <label><span data-i18n="maxHa"></span><div class="unit"><input id="inMaxHa" type="number" inputmode="decimal" step="100" min="50"><i>ha</i></div></label>
+      <label><span data-i18n="edgeKm"></span><div class="unit"><input id="inEdgeKm" type="number" inputmode="decimal" step="0.1" min="0"><i>km</i></div></label>
+      <label><span data-i18n="spacing"></span><div class="unit"><input id="inSpacing" type="number" inputmode="decimal" step="10" min="5"><i>m</i></div></label>
+      <label><span data-i18n="headingLbl"></span><div class="unit"><input id="inHeading" type="number" inputmode="decimal" step="1" min="0" max="359"><i>°</i></div></label>
+    </div>
+    <button id="btnGenAreas" class="btn primary wide" type="button" data-i18n="generate"></button>
+  </div>
+  <div id="areasResult"></div>
+  <div id="areasActions" class="grid2 hidden"><button id="btnExportAreas" class="btn" type="button" data-i18n="exportAreas"></button><button id="btnClearAreas" class="btn danger" type="button" data-i18n="clearAreas"></button></div>
 </section>
 
 <!-- Review imported obstacles -->
