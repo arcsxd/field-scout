@@ -12,6 +12,7 @@ App de scouting de obstáculos para o processo de mapeamento da Pyka (Step 4). I
 - Height AGL, width, notes, photos per obstacle
 - **Scout track** recording (keeps running with the screen off in the iOS app)
 - Import farm KML/KMZ → spray areas + **1.5 km buffer**; each obstacle is tagged `spray_area` / `within_1_5km` / `beyond_1_5km`
+- **Mapping areas (Pelican 2)** (Menu → Mapping areas): covers the spray areas plus a **1 km turning strip**, picks the pass direction that needs the fewest passes/turns, and splits the region into areas of at most **3000 ha** cut along the passes (no pass is split). Size, strip, pass spacing and direction can be changed. Exported as its own KML and inside the main KML/KMZ
 - Export **KMZ** (with photos), **KML**, **CSV** — always in English
 - **How to use**: a 6-step tour on first launch (Menu → How to use) with a 1-minute demo video (`www/media/tutorial.mp4`)
 - **Appearance**: Automatic (follows the device), Light or Dark, in the menu

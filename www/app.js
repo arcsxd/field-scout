@@ -57,7 +57,14 @@ const I18N = {
     hint3d:'Two fingers: drag up/down to tilt, twist to rotate. Tap 2D to go back.', err3d:'3D view is not available on this device', est3d:'estimated height',
     heightShort:'Height', statObs:'Obstacles', statLines:'Lines', statTrack:'Track', secSession:'Session', secExport:'Export', secFarm:'Farm boundaries', secView:'View', secLook:'Appearance', themeAuto:'Automatic', themeLight:'Light', themeDark:'Dark', themeHint:'Automatic follows your device and switches with it.',
     accLbl:'Accuracy', methodLbl:'Method', movedLbl:'moved', listEmpty:'No obstacles yet. Tap a type at the bottom of the map to mark one.',
-    coach:'Tap a type to mark an obstacle at your position', lineHint:'Save poles in order', tapTitle:'Pick on map', sheetSub:'New obstacle', sheetSubEdit:'Editing'
+    coach:'Tap a type to mark an obstacle at your position', lineHint:'Save poles in order', tapTitle:'Pick on map', sheetSub:'New obstacle', sheetSubEdit:'Editing',
+    secAreas:'Mapping areas · Pelican 2', planAreas:'Create mapping areas', areasTitle:'Mapping areas', areasSub:'Pelican 2 · long passes, few turns',
+    areasHint:'Covers the spray areas plus the strip where the aircraft turns. Each area is flown in straight parallel passes; the direction with the fewest turns is chosen for you and no pass is split between two areas.',
+    areasNeedFarm:'Load the farm KML/KMZ with the spray areas first (Menu › Farm boundaries).',
+    maxHa:'Max. size per area', edgeKm:'Turning strip', spacing:'Pass spacing', headingLbl:'Pass direction', headingAuto:'auto',
+    generate:'Create areas', regenerate:'Create again', working:'Calculating…', areasDone:'{n} mapping areas created', areasErr:'Could not create the areas from this farm',
+    areaN:'Area {i}', passesLbl:'passes', turnsLbl:'turns', avgPass:'avg pass', dirLbl:'Direction', totalLbl:'Total to map', areasLbl:'Areas', turnsTot:'Turns',
+    exportAreas:'Export areas (KML)', clearAreas:'Remove areas', areasCleared:'Mapping areas removed', areasStale:'The farm changed: create the areas again.'
   },
   pt: {
     pole:'Poste', tower:'Torre', guy:'Âncora estai', silo:'Silo', building:'Edificação',
@@ -111,7 +118,14 @@ const I18N = {
     hint3d:'Dois dedos: arraste para cima/baixo para inclinar, gire para rotacionar. Toque em 2D para voltar.', err3d:'A visão 3D não está disponível neste aparelho', est3d:'altura estimada',
     heightShort:'Altura', statObs:'Obstáculos', statLines:'Linhas', statTrack:'Trilha', secSession:'Sessão', secExport:'Exportar', secFarm:'Limites da fazenda', secView:'Visualizar', secLook:'Aparência', themeAuto:'Automático', themeLight:'Claro', themeDark:'Escuro', themeHint:'Automático acompanha o aparelho e troca junto com ele.',
     accLbl:'Precisão', methodLbl:'Método', movedLbl:'movido', listEmpty:'Nenhum obstáculo ainda. Toque em um tipo na parte de baixo do mapa para marcar.',
-    coach:'Toque em um tipo para marcar um obstáculo na sua posição', lineHint:'Salve os postes em ordem', tapTitle:'Marcar no mapa', sheetSub:'Novo obstáculo', sheetSubEdit:'Editando'
+    coach:'Toque em um tipo para marcar um obstáculo na sua posição', lineHint:'Salve os postes em ordem', tapTitle:'Marcar no mapa', sheetSub:'Novo obstáculo', sheetSubEdit:'Editando',
+    secAreas:'Áreas de mapeamento · Pelican 2', planAreas:'Criar áreas de mapeamento', areasTitle:'Áreas de mapeamento', areasSub:'Pelican 2 · tiros longos, poucas manobras',
+    areasHint:'Cobre as áreas de pulverização mais a faixa onde a aeronave manobra. Cada área é voada em faixas retas e paralelas; a direção com menos manobras é escolhida automaticamente e nenhuma faixa é dividida entre duas áreas.',
+    areasNeedFarm:'Carregue antes o KML/KMZ da fazenda com as áreas de pulverização (Menu › Limites da fazenda).',
+    maxHa:'Tamanho máx. por área', edgeKm:'Faixa de manobra', spacing:'Espaçamento entre faixas', headingLbl:'Direção das faixas', headingAuto:'auto',
+    generate:'Criar áreas', regenerate:'Criar de novo', working:'Calculando…', areasDone:'{n} áreas de mapeamento criadas', areasErr:'Não foi possível criar as áreas desta fazenda',
+    areaN:'Área {i}', passesLbl:'faixas', turnsLbl:'manobras', avgPass:'faixa média', dirLbl:'Direção', totalLbl:'Total a mapear', areasLbl:'Áreas', turnsTot:'Manobras',
+    exportAreas:'Exportar áreas (KML)', clearAreas:'Remover áreas', areasCleared:'Áreas de mapeamento removidas', areasStale:'A fazenda mudou: crie as áreas de novo.'
   }
 };
 // Export labels are always English (for the Pyka team)
@@ -528,6 +542,173 @@ function zoneOf(lat, lon) {
   if (farmBuffer && turf.booleanPointInPolygon(pt, farmBuffer)) return 'within_1_5km';
   return 'beyond_1_5km';
 }
+// ---------------------------------------------------------------- mapping areas (Pelican 2)
+// The mapping flight covers the spray areas plus the strip where the aircraft turns (1 km outside
+// them). That region is cut into areas of at most ~3000 ha. Each area is flown in straight parallel
+// passes: the pass direction is the one that needs the fewest passes (turns) over the whole region,
+// and areas are cut along the passes, so every pass stays whole and as long as the region allows.
+const AREA_DEF = { maxHa: 3000, edgeKm: 1, spacing: 100, heading: null };
+const AREA_COLORS = ['#4aa3f0', '#f08c28', '#b07ae8', '#34c77b', '#f0503c', '#f5c400', '#2ec4c4', '#e86fb0'];
+const gAreas = L.layerGroup().addTo(map);
+const areaOpts = () => Object.assign({}, AREA_DEF, S.areaOpts || {});
+const nf = (n, d = 0) => Number(n).toLocaleString(S.lang === 'pt' ? 'pt-BR' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+function projector(lat0, lon0) {   // local metres, good to a few cm per km at farm scale
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  return { fwd: ([lon, lat]) => [(lon - lon0) * kx, (lat - lat0) * ky], inv: ([x, y]) => [lon0 + x / kx, lat0 + y / ky] };
+}
+const ringsOf = g => g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : [];
+// Passes over the region for one heading (degrees from north): {v, a, b} with u along the pass, v across.
+function passesFor(rings, deg, spacing) {
+  const r = deg * Math.PI / 180, d = [Math.sin(r), Math.cos(r)], n = [Math.cos(r), -Math.sin(r)];
+  const edges = []; let vmin = Infinity, vmax = -Infinity, umin = Infinity, umax = -Infinity;
+  for (const ring of rings) for (let i = 0; i < ring.length - 1; i++) {
+    const p = ring[i], q = ring[i + 1];
+    const e = [p[0] * d[0] + p[1] * d[1], p[0] * n[0] + p[1] * n[1], q[0] * d[0] + q[1] * d[1], q[0] * n[0] + q[1] * n[1]];
+    edges.push(e);
+    vmin = Math.min(vmin, e[1], e[3]); vmax = Math.max(vmax, e[1], e[3]); umin = Math.min(umin, e[0], e[2]); umax = Math.max(umax, e[0], e[2]);
+  }
+  const passes = [];
+  for (let v = vmin + spacing / 2; v < vmax; v += spacing) {
+    const xs = [];
+    for (const [u1, v1, u2, v2] of edges) if ((v1 <= v) !== (v2 <= v)) xs.push(u1 + (v - v1) / (v2 - v1) * (u2 - u1));
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > 1) passes.push({ v, a: xs[i], b: xs[i + 1] });
+  }
+  return { passes, d, n, vmin, vmax, umin, umax };
+}
+// Fewest passes = fewest turns. Coarse sweep every 2°, then refine around the best every 0.5°.
+function bestHeading(rings, spacing) {
+  const xs = rings.flat(), w = Math.max(...xs.map(p => p[0])) - Math.min(...xs.map(p => p[0])), h = Math.max(...xs.map(p => p[1])) - Math.min(...xs.map(p => p[1]));
+  const step = Math.max(spacing, Math.hypot(w, h) / 250);
+  const score = deg => { const p = passesFor(rings, deg, step).passes; return p.length + 1e-9 * p.reduce((a, x) => a + (x.b - x.a), 0) * -1; };
+  let best = 0, bs = Infinity;
+  for (let deg = 0; deg < 180; deg += 2) { const sc = score(deg); if (sc < bs) { bs = sc; best = deg; } }
+  for (let deg = best - 2; deg <= best + 2; deg += 0.5) { const sc = score(deg); if (sc < bs) { bs = sc; best = deg; } }
+  return ((best % 180) + 180) % 180;
+}
+const r6 = c => Array.isArray(c[0]) ? c.map(r6) : [+c[0].toFixed(6), +c[1].toFixed(6)];
+function planAreas(o) {
+  if (!farmPolys) throw new Error('nofarm');
+  const buf = turf.buffer(farmPolys, o.edgeKm, { units: 'kilometers', steps: 16 });
+  let region = buf.features.reduce((a, b) => { if (!a) return b; try { return turf.union(turf.featureCollection([a, b])) || a; } catch { return a; } }, null);
+  region = turf.simplify(region, { tolerance: 0.00003, highQuality: false });
+  const c = turf.centroid(region).geometry.coordinates, P = projector(c[1], c[0]);
+  const rings = ringsOf(region.geometry).map(r => r.map(P.fwd));
+  const heading = o.heading == null ? bestHeading(rings, o.spacing) : ((o.heading % 180) + 180) % 180;
+  const pl = passesFor(rings, heading, o.spacing);
+  const totalHa = turf.area(region) / 1e4;
+  // area of each pass line (its strip), in pass order across the region
+  const vs = [...new Set(pl.passes.map(p => p.v))].sort((a, b) => a - b);
+  const haAt = new Map(vs.map(v => [v, 0]));
+  for (const p of pl.passes) haAt.set(p.v, haAt.get(p.v) + (p.b - p.a) * o.spacing / 1e4);
+  const toLL = (u, v) => P.inv([u * pl.d[0] + v * pl.n[0], u * pl.d[1] + v * pl.n[1]]);
+  const build = nAreas => {
+    const sum = vs.reduce((a, v) => a + haAt.get(v), 0), bands = []; let acc = 0, start = 0;
+    vs.forEach((v, i) => {
+      acc += haAt.get(v);
+      if (bands.length < nAreas - 1 && acc >= sum * (bands.length + 1) / nAreas && i < vs.length - 1) { bands.push([start, i]); start = i + 1; }
+    });
+    bands.push([start, vs.length - 1]);
+    return bands.map(([i0, i1], k) => {
+      const lo = k === 0 ? pl.vmin - 1 : (vs[i0 - 1] + vs[i0]) / 2, hi = k === bands.length - 1 ? pl.vmax + 1 : (vs[i1] + vs[i1 + 1]) / 2;
+      const u0 = pl.umin - 50, u1 = pl.umax + 50;
+      const rect = turf.polygon([[toLL(u0, lo), toLL(u1, lo), toLL(u1, hi), toLL(u0, hi), toLL(u0, lo)]]);
+      let geom = null; try { geom = turf.intersect(turf.featureCollection([region, rect])); } catch (e) { console.warn(e); }
+      const ps = pl.passes.filter(p => p.v >= vs[i0] && p.v <= vs[i1]);
+      const km = ps.reduce((a, p) => a + (p.b - p.a), 0) / 1000;
+      return { ha: geom ? turf.area(geom) / 1e4 : 0, legs: ps.length, turns: Math.max(0, ps.length - 1), km, avgKm: ps.length ? km / ps.length : 0,
+               geom: geom ? { type: geom.geometry.type, coordinates: r6(geom.geometry.coordinates) } : null,
+               lines: ps.map(p => r6([toLL(p.a, p.v), toLL(p.b, p.v)]).map(([lon, lat]) => [lat, lon])) };
+    }).filter(b => b.geom);
+  };
+  let nAreas = Math.max(1, Math.ceil(totalHa / o.maxHa)), blocks = build(nAreas);
+  // pass-sized steps can push one area a little over the limit: add areas until all fit
+  while (blocks.some(b => b.ha > o.maxHa * 1.01) && nAreas < vs.length && nAreas < 200) blocks = build(++nAreas);
+  return { heading: +heading.toFixed(1), opts: o, totalHa, ts: Date.now(), farmKey: farmKey(),
+           region: { type: region.geometry.type, coordinates: r6(region.geometry.coordinates) }, blocks };
+}
+const farmKey = () => S.farmGeo ? String(Math.round(turf.area(S.farmGeo))) + ':' + S.farmGeo.features.length : '';
+function drawAreas() {
+  gAreas.clearLayers();
+  const A = S.areas; if (!A) return;
+  L.geoJSON(A.region, { interactive: false, style: { color: '#b07ae8', weight: 1.5, opacity: .9, dashArray: '8 6', fill: false } }).addTo(gAreas);
+  A.blocks.forEach((b, i) => {
+    const col = AREA_COLORS[i % AREA_COLORS.length];
+    L.polyline(b.lines, { color: col, weight: 1, opacity: .45, interactive: false }).addTo(gAreas);
+    L.geoJSON(b.geom, { style: { color: col, weight: 2.5, opacity: 1, fillColor: col, fillOpacity: .07 } })
+      .bindPopup(`<div class="pop"><div class="popTitle"><b>${t('areaN').replace('{i}', i + 1)} · ${nf(b.ha)} ha</b><span>${b.legs} ${t('passesLbl')} · ${b.turns} ${t('turnsLbl')} · ${t('avgPass')} ${nf(b.avgKm, 1)} km</span><span>${t('dirLbl')} ${nf(A.heading, 0)}° / ${nf((A.heading + 180) % 360, 0)}°</span></div></div>`)
+      .addTo(gAreas);
+    const pt = turf.pointOnFeature(b.geom).geometry.coordinates;
+    L.marker([pt[1], pt[0]], { interactive: false, icon: L.divIcon({ className: 'areaLbl', iconSize: null, html: `<span style="--c:${col}">${i + 1}<small>${nf(b.ha)} ha</small></span>` }) }).addTo(gAreas);
+  });
+}
+function openAreas() {
+  closeAllSheets();
+  const o = areaOpts();
+  $('#inMaxHa').value = o.maxHa; $('#inEdgeKm').value = o.edgeKm; $('#inSpacing').value = o.spacing; $('#inHeading').value = o.heading ?? '';
+  $('#inHeading').placeholder = t('headingAuto');
+  renderAreas();
+  $('#areas').classList.remove('hidden');
+}
+function renderAreas() {
+  const A = S.areas, el = $('#areasResult');
+  $('#areasNoFarm').classList.toggle('hidden', !!farmPolys);
+  $('#btnGenAreas').disabled = !farmPolys;
+  $('#btnGenAreas').textContent = t(A ? 'regenerate' : 'generate');
+  $('#areasActions').classList.toggle('hidden', !A);
+  $('#areasStale').classList.toggle('hidden', !(A && A.farmKey !== farmKey()));
+  updateAreasBadge();
+  if (!A) { el.innerHTML = ''; return; }
+  const turns = A.blocks.reduce((a, b) => a + b.turns, 0);
+  const tile = (n, unit, lbl) => `<div class="stat"><b>${n}<small>${unit}</small></b><span>${lbl}</span></div>`;
+  el.innerHTML = `<div class="summary"><div class="stats">${tile(nf(A.totalHa), ' ha', t('totalLbl'))}${tile(A.blocks.length, '', t('areasLbl'))}${tile(nf(A.heading, 0) + '°', ' / ' + nf((A.heading + 180) % 360, 0) + '°', t('dirLbl'))}</div></div>`
+    + `<div class="card rows">` + A.blocks.map((b, i) => `<button class="li areaRow" data-i="${i}" style="--i:${Math.min(i, 12)}"><span class="swatch" style="background:${AREA_COLORS[i % AREA_COLORS.length]}"></span><span class="meta"><b>${t('areaN').replace('{i}', i + 1)} <em>${nf(b.ha)} ha</em></b><span class="mono muted">${b.legs} ${t('passesLbl')} · ${b.turns} ${t('turnsLbl')} · ${t('avgPass')} ${nf(b.avgKm, 1)} km</span></span>${svg('<path d="m9 6 6 6-6 6"/>')}</button>`).join('') + `</div>`
+    + `<p class="segHint">${t('turnsTot')}: ${nf(turns)} · ${t('spacing')}: ${nf(A.opts.spacing)} m · ${t('edgeKm')}: ${nf(A.opts.edgeKm, 1)} km</p>`;
+  el.querySelectorAll('.areaRow').forEach(b => b.onclick = () => {
+    const blk = A.blocks[+b.dataset.i]; closeAllSheets();
+    map.fitBounds(L.geoJSON(blk.geom).getBounds(), { padding: [30, 30] });
+  });
+}
+function updateAreasBadge() { const n = S.areas?.blocks.length || 0; $('#areasBadge').textContent = n; $('#areasBadge').classList.toggle('hidden', !n); }
+function readAreaOpts() {
+  const num = (sel, def, min) => { const v = parseFloat($(sel).value); return isNaN(v) || v < min ? def : v; };
+  const h = parseFloat($('#inHeading').value);
+  S.areaOpts = { maxHa: num('#inMaxHa', AREA_DEF.maxHa, 50), edgeKm: num('#inEdgeKm', AREA_DEF.edgeKm, 0), spacing: num('#inSpacing', AREA_DEF.spacing, 5), heading: isNaN(h) ? null : h };
+  return S.areaOpts;
+}
+function generateAreas() {
+  const o = readAreaOpts(), btn = $('#btnGenAreas');
+  btn.disabled = true; btn.textContent = t('working');
+  setTimeout(() => {   // let the button repaint before the work
+    try {
+      S.areas = planAreas(o); persist(); drawAreas(); renderAreas();
+      toast(t('areasDone').replace('{n}', S.areas.blocks.length), 2500);
+    } catch (e) { console.error(e); toast(t(e.message === 'nofarm' ? 'areasNeedFarm' : 'areasErr'), 3500); renderAreas(); }
+  }, 30);
+}
+function areasKmlFolder() {
+  const A = S.areas; if (!A) return '';
+  const ring = r => `<LinearRing><coordinates>${r.map(c => `${c[0]},${c[1]},0`).join(' ')}</coordinates></LinearRing>`;
+  const poly = rs => `<Polygon><outerBoundaryIs>${ring(rs[0])}</outerBoundaryIs>${rs.slice(1).map(r => `<innerBoundaryIs>${ring(r)}</innerBoundaryIs>`).join('')}</Polygon>`;
+  const geomKml = g => g.type === 'Polygon' ? poly(g.coordinates) : `<MultiGeometry>${g.coordinates.map(poly).join('')}</MultiGeometry>`;
+  const st = A.blocks.map((_, i) => { const c = AREA_COLORS[i % AREA_COLORS.length];
+    return `<Style id="area_${i}"><LineStyle><color>${abgr(c)}</color><width>3</width></LineStyle><PolyStyle><color>${abgr(c, '30')}</color></PolyStyle></Style><Style id="pass_${i}"><LineStyle><color>${abgr(c, '90')}</color><width>1</width></LineStyle></Style>`; }).join('')
+    + `<Style id="turnzone"><LineStyle><color>${abgr('#b07ae8')}</color><width>2</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>`;
+  const areas = A.blocks.map((b, i) => `<Placemark><name>Mapping area ${i + 1} – ${Math.round(b.ha)} ha</name><styleUrl>#area_${i}</styleUrl>`
+    + ext({ area: i + 1, area_ha: Math.round(b.ha), passes: b.legs, turns: b.turns, pass_km_total: +b.km.toFixed(1), pass_km_avg: +b.avgKm.toFixed(2),
+            heading_deg: A.heading, spacing_m: A.opts.spacing, turn_strip_km: A.opts.edgeKm, aircraft: 'Pelican 2' })
+    + geomKml(b.geom) + `</Placemark>`).join('');
+  const passes = A.blocks.map((b, i) => `<Placemark><name>Passes area ${i + 1}</name><styleUrl>#pass_${i}</styleUrl><MultiGeometry>`
+    + b.lines.map(l => `<LineString><tessellate>1</tessellate><coordinates>${l.map(p => `${p[1]},${p[0]},0`).join(' ')}</coordinates></LineString>`).join('') + `</MultiGeometry></Placemark>`).join('');
+  const zone = `<Placemark><name>Spray areas + ${A.opts.edgeKm} km turning strip</name><styleUrl>#turnzone</styleUrl>${ext({ area_ha: Math.round(A.totalHa) })}${geomKml(A.region)}</Placemark>`;
+  return `${st}<Folder><name>Mapping areas – Pelican 2 (heading ${A.heading}°)</name>${zone}<Folder><name>Areas</name>${areas}</Folder><Folder><name>Passes</name><visibility>0</visibility>${passes}</Folder></Folder>`;
+}
+async function exportAreas() {
+  if (!S.areas) return;
+  const kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${kmlEsc(S.farm || EN.untitled)} – mapping areas</name>${areasKmlFolder()}</Document></kml>`;
+  await shareBlob(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' }), fileBase().replace('_scout_', '_mapping_areas_') + '.kml', 'application/vnd.google-earth.kml+xml');
+}
+
 const zoneLabel = z => ({ spray_area: t('inSpray'), within_1_5km: t('inBuffer'), beyond_1_5km: t('outside') })[z] || '';
 
 async function readKml(file) {
@@ -1018,7 +1199,7 @@ function openVideo() {
 }
 function closeVideo() { const v = $('#tourVideo'); try { v.pause(); } catch {} $('#videoBox').classList.add('hidden'); }
 
-function closeAllSheets() { reviewNote = ''; ['#sheet', '#menu', '#list', '#review'].forEach(s => $(s).classList.add('hidden')); if (lineMode) $('#lineBanner').classList.remove('hidden'); stopAvg(); stopCompass(); cancelTapPick(); clearPreview(); }
+function closeAllSheets() { reviewNote = ''; ['#sheet', '#menu', '#list', '#review', '#areas'].forEach(s => $(s).classList.add('hidden')); if (lineMode) $('#lineBanner').classList.remove('hidden'); stopAvg(); stopCompass(); cancelTapPick(); clearPreview(); }
 
 // GPS averaging (weighted by 1/acc²)
 let avg = null;
@@ -1238,6 +1419,7 @@ ${folder('Power Poles', byType('pole'))}
 ${folder('Guy Wires', guyLines.map(lineToPm).join('') + byType('guy'))}
 ${folder('Tall Features', tall)}
 ${folder('Scout Track', trackPm)}
+${areasKmlFolder()}
 </Document></kml>`;
 }
 function fileBase() { return `${(S.farm || 'farm').replace(/[^\w\-]+/g, '_')}_scout_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}`; }
@@ -1257,11 +1439,11 @@ async function shareBlob(blob, name, mime) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 async function exportKml() {
-  if (!S.features.length && !S.track.length) return toast(t('exportEmpty'));
+  if (!S.features.length && !S.track.length && !S.areas) return toast(t('exportEmpty'));
   await shareBlob(new Blob([buildKml(false)], { type: 'application/vnd.google-earth.kml+xml' }), fileBase() + '.kml', 'application/vnd.google-earth.kml+xml');
 }
 async function exportKmz() {
-  if (!S.features.length && !S.track.length) return toast(t('exportEmpty'));
+  if (!S.features.length && !S.track.length && !S.areas) return toast(t('exportEmpty'));
   const zip = new JSZip(); zip.file('doc.kml', buildKml(true));
   for (const f of S.features) for (const p of (f.photos || [])) { const b = await DB.get('photos', p); if (b) zip.file(`files/${p}.jpg`, b); }
   const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.google-earth.kmz' });
@@ -1475,6 +1657,7 @@ function applyLang() {
   updateLineBanner(); updateStats();
   if (!fix) $('#gpsText').textContent = t(gpsDenied ? 'gpsOff' : 'gpsWait');
   if (!$('#tour').classList.contains('hidden')) renderTour();
+  if (typeof gAreas !== 'undefined') { drawAreas(); if (!$('#areas').classList.contains('hidden')) renderAreas(); }
   if (!$('#gpsBanner').classList.contains('hidden')) showGpsHelp();
 }
 // Keyboard (desktop): 1-5 pick a type, Esc closes/cancels, Ctrl/Cmd+Z undoes.
@@ -1534,6 +1717,11 @@ function wire() {
   $('#fTodo').onclick = () => { reviewFilter = 'todo'; renderReview(); };
   $('#fAll').onclick = () => { reviewFilter = 'all'; renderReview(); };
   $('#btnClearFarm').onclick = () => { S.farmGeo = null; drawFarm(); persist(); toast(t('noFarm')); };
+  $('#btnAreas').onclick = openAreas;
+  $('#btnAreasClose').onclick = closeAllSheets;
+  $('#btnGenAreas').onclick = generateAreas;
+  $('#btnExportAreas').onclick = exportAreas;
+  $('#btnClearAreas').onclick = () => { S.areas = null; drawAreas(); persist(); renderAreas(); toast(t('areasCleared')); };
   $('#btnExportKml').onclick = exportKml;
   $('#btnExportKmz').onclick = exportKmz;
   $('#btnExportCsv').onclick = exportCsv;
@@ -1566,7 +1754,7 @@ function wire() {
   } catch (e) { console.warn(e); }
   recomputeTrackStats();
   if (S.basemap && S.basemap !== 'sat') setBasemap(S.basemap);
-  wire(); applyTheme(false); applyLang(); drawFarm(); drawTrack(); refreshAll();
+  wire(); applyTheme(false); applyLang(); drawFarm(); drawTrack(); drawAreas(); refreshAll(); updateAreasBadge();
   if (isDesk()) L.control.zoom({ position: 'bottomright' }).addTo(map);
   if (S.features.length) map.fitBounds(L.featureGroup([...markerById.values()]).getBounds(), { padding: [40, 40], maxZoom: 17 });
   let seenTour = false; try { seenTour = localStorage.getItem('fs-tour') === 'done'; } catch {}
@@ -1577,4 +1765,4 @@ function wire() {
 })();
 
 // expose for tests
-window.__scout = { S, buildKml, computeAvg, zoneOf, map, map3d: () => map3d, addTrackPoint, trackStats, me: () => mePos, heading: () => meHeading };
+window.__scout = { S, planAreas, passesFor, bestHeading, buildKml, computeAvg, zoneOf, map, map3d: () => map3d, addTrackPoint, trackStats, me: () => mePos, heading: () => meHeading };
