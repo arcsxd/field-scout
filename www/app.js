@@ -517,10 +517,59 @@ function drawTrack() {
 
 // ---------------------------------------------------------------- farm (spray areas) + 1.5 km buffer
 let farmPolys = null, farmBuffer = null;
+// Spray-area polygons from a farm KML. Many exports (e.g. GIS/AutoCAD "GEOMETRY" KMLs)
+// draw field boundaries as LineStrings instead of Polygons: close rings that are
+// (nearly) closed and chain open segments whose endpoints touch.
+function areaPolysFrom(geo) {
+  const out = [], open = [];
+  const dM = (a, b) => { const k = Math.cos((a[1] + b[1]) * Math.PI / 360); return Math.hypot((a[0] - b[0]) * k, a[1] - b[1]) * 111320; };
+  const lenM = c => { let s = 0; for (let i = 1; i < c.length; i++) s += dM(c[i - 1], c[i]); return s; };
+  const ringPoly = (c, props) => {
+    c = c.map(p => [p[0], p[1]]).filter((p, i, a) => !i || dM(p, a[i - 1]) > 0.01);
+    if (c.length < 3) return;
+    if (dM(c[0], c[c.length - 1]) > 0.01) c.push(c[0]); else c[c.length - 1] = c[0];
+    if (c.length < 4) return;
+    try { const p = turf.polygon([c], props || {}); if (turf.area(p) >= 5000) out.push(p); } catch {}
+  };
+  for (const f of geo.features) {
+    const g = f.geometry; if (!g) continue;
+    if (g.type === 'Polygon' || g.type === 'MultiPolygon') { out.push(f); continue; }
+    const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+    for (const c of lines) {
+      if (!c || c.length < 2) continue;
+      const L0 = lenM(c), gap = dM(c[0], c[c.length - 1]);
+      if (c.length >= 3 && gap <= Math.max(10, L0 * 0.02)) ringPoly(c, f.properties);
+      else open.push(c.slice());
+    }
+  }
+  // chain open pieces end-to-end (tolerance 60 m) into closed rings
+  const TOL = 60;
+  while (open.length) {
+    let chain = open.shift(), grew = true;
+    while (grew) {
+      grew = false;
+      const head = chain[0], tail = chain[chain.length - 1];
+      if (chain.length >= 3 && dM(head, tail) <= TOL && lenM(chain) > 3 * TOL) break;
+      let best = -1, bd = TOL, mode = 0;
+      open.forEach((s, i) => {
+        const a = s[0], b = s[s.length - 1];
+        [[dM(tail, a), 0], [dM(tail, b), 1], [dM(head, b), 2], [dM(head, a), 3]].forEach(([d, m]) => { if (d <= bd) { bd = d; best = i; mode = m; } });
+      });
+      if (best >= 0) {
+        const s = open.splice(best, 1)[0];
+        if (mode === 0) chain = chain.concat(s); else if (mode === 1) chain = chain.concat(s.reverse());
+        else if (mode === 2) chain = s.concat(chain); else chain = s.reverse().concat(chain);
+        grew = true;
+      }
+    }
+    if (chain.length >= 3 && dM(chain[0], chain[chain.length - 1]) <= TOL) ringPoly(chain);
+  }
+  return out;
+}
 function drawFarm() {
   gFarm.clearLayers(); farmPolys = null; farmBuffer = null;
   if (!S.farmGeo) return update3d();
-  const polys = S.farmGeo.features.filter(f => f.geometry && /Polygon/.test(f.geometry.type));
+  const polys = areaPolysFrom(S.farmGeo);
   L.geoJSON(S.farmGeo, {
     style: { color: '#34c77b', weight: 2, opacity: .9, fillColor: '#34c77b', fillOpacity: .07 },
     pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 4, color: '#34c77b', weight: 2, fillOpacity: .6 })
