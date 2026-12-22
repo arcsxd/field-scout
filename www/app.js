@@ -67,6 +67,10 @@ const I18N = {
     surveyN:'Mapped area {i}', surveyLineN:'Mapped line {i}', surveyUseFarm:'Use as farm', surveyInFarm:'In farm', surveyAdded:'Added to the farm boundaries',
     surveyStats:'{n} pts · ≤ ±{acc} m (avg ±{avg} m) · longest gap {gap} m', surveyEmpty:'Nothing mapped yet.', surveyBusy:'A mapping is already running',
     surveyDiscard:'Discard',
+    svEdit:'Edit', svEditing:'Editing: {name}', svEditInfo:'Editing · {n} pts · {what}', svSimplifyBtn:'Simplify (remove extra points)', svEditHelp:'Drag a point to move it · tap a point to delete it · drag a light dot to add a point',
+    svEditSaved:'Changes saved', svEditMin:'An area needs at least 3 points', svEditMinLine:'A line needs at least 2 points', svEditBusy:'Finish the mapping in progress first',
+    svEditDiscard:'Discard the changes?', svRename:'Name', svSimplified:'{a} → {b} points (deviation ≤ {m} m)', svSimplifyNone:'Nothing to simplify', svSimplifyAsk:'Max. deviation (m) when removing points:',
+    svFarmUpdated:'Farm boundary updated too', svEdited:'{n} edited',
     secAreas:'Mapping areas · Pelican 2', planAreas:'Create mapping areas', areasTitle:'Mapping areas', areasSub:'Pelican 2 · long passes, few turns',
     areasHint:'Covers the spray areas plus the strip where the aircraft turns. Each area is flown in straight parallel passes; the direction with the fewest turns is chosen for you and no pass is split between two areas.',
     areasNeedFarm:'Load the farm KML/KMZ with the spray areas first (Menu › Farm boundaries).',
@@ -137,6 +141,10 @@ const I18N = {
     surveyN:'Área mapeada {i}', surveyLineN:'Linha mapeada {i}', surveyUseFarm:'Usar na fazenda', surveyInFarm:'Na fazenda', surveyAdded:'Adicionada aos limites da fazenda',
     surveyStats:'{n} pts · ≤ ±{acc} m (média ±{avg} m) · maior falha {gap} m', surveyEmpty:'Nada mapeado ainda.', surveyBusy:'Já existe um mapeamento em andamento',
     surveyDiscard:'Descartar',
+    svEdit:'Editar', svEditing:'Editando: {name}', svEditInfo:'Editando · {n} pts · {what}', svSimplifyBtn:'Simplificar (tirar pontos a mais)', svEditHelp:'Arraste um ponto para mover · toque num ponto para apagar · arraste um ponto claro para inserir',
+    svEditSaved:'Alterações salvas', svEditMin:'Uma área precisa de pelo menos 3 pontos', svEditMinLine:'Uma linha precisa de pelo menos 2 pontos', svEditBusy:'Conclua o mapeamento em andamento primeiro',
+    svEditDiscard:'Descartar as alterações?', svRename:'Nome', svSimplified:'{a} → {b} pontos (desvio ≤ {m} m)', svSimplifyNone:'Nada para simplificar', svSimplifyAsk:'Desvio máximo (m) ao remover pontos:',
+    svFarmUpdated:'Limite da fazenda atualizado também', svEdited:'{n} editados',
     secAreas:'Áreas de mapeamento · Pelican 2', planAreas:'Criar áreas de mapeamento', areasTitle:'Áreas de mapeamento', areasSub:'Pelican 2 · tiros longos, poucas manobras',
     areasHint:'Cobre as áreas de pulverização mais a faixa onde a aeronave manobra. Cada área é voada em faixas retas e paralelas; a direção com menos manobras é escolhida automaticamente e nenhuma faixa é dividida entre duas áreas.',
     areasNeedFarm:'Carregue antes o KML/KMZ da fazenda com as áreas de pulverização (Menu › Limites da fazenda).',
@@ -558,9 +566,9 @@ function svPoly(pts) {
 const svHa = pts => pts.length >= 3 ? turf.area(svPoly(pts)) / 10000 : 0;
 const svLenTxt = m => m >= 1000 ? nf(m / 1000, 2) + ' km' : nf(m, 0) + ' m';
 function svStats(s) {
-  const accs = s.pts.map(p => p[2]);
+  const accs = s.pts.map(p => p[2]).filter(a => a != null);
   let gap = 0; for (let i = 1; i < s.pts.length; i++) gap = Math.max(gap, svDist(s.pts[i - 1], s.pts[i]));
-  return { n: s.pts.length, max: Math.max(...accs), avg: accs.reduce((a, b) => a + b, 0) / (accs.length || 1), gap };
+  return { n: s.pts.length, edited: s.pts.length - accs.length, max: accs.length ? Math.max(...accs) : 0, avg: accs.reduce((a, b) => a + b, 0) / (accs.length || 1), gap };
 }
 // one GPS fix -> keep or throw away
 function surveyFix(f) {
@@ -581,6 +589,8 @@ function surveyFix(f) {
 function persistSurvey() { S.surveyRun = survey ? { ...survey, lastFix: null } : null; persist(); }
 async function startSurvey() {
   if (survey) return toast(t('surveyBusy'));
+  if (svEdit) endSvEdit(false);
+  if (svEdit) return;
   const o = readSurveyOpts();
   survey = { kind: o.kind, maxAcc: o.maxAcc, step: o.step, pts: [], paused: false, lastFix: fix, rejected: 0, ts: Date.now() };
   closeAllSheets(); await beginSurveyFeed();
@@ -627,6 +637,7 @@ async function stopSurvey() {
   drawSurveyLive(); persistSurvey();
 }
 function svName(r) {
+  if (r.name) return r.name;
   const list = (S.surveys || []).filter(x => x.kind === r.kind), i = list.indexOf(r) + 1 || list.length + 1;
   return t(r.kind === 'area' ? 'surveyN' : 'surveyLineN').replace('{i}', i);
 }
@@ -657,12 +668,13 @@ function drawSurveyLive() {
 function drawSurveys() {
   gSurvey.clearLayers(); surveyLive = null;
   (S.surveys || []).forEach(r => {
+    if (svEdit && svEdit.r === r) return;
     const ll = r.pts.map(p => [p[0], p[1]]);
     const pop = `<div class="pop"><div class="popTitle"><b>${kmlEsc(svName(r))} · ${svWhat(r)}</b><span>${svStatsTxt(r)}</span></div></div>`;
     const lay = r.kind === 'area'
       ? L.polygon(ll, { color: SURVEY_COL, weight: 3, opacity: 1, fillColor: SURVEY_COL, fillOpacity: .1 })
       : L.polyline(ll, { color: SURVEY_COL, weight: 3.5, opacity: 1 });
-    lay.bindPopup(pop).addTo(gSurvey);
+    lay.bindPopup(pop + `<div class="popBtns"><button class="btn sm" data-svedit="${r.id}">${t('svEdit')}</button></div>`).addTo(gSurvey);
     const c = r.kind === 'area' ? turf.pointOnFeature(svPoly(r.pts)).geometry.coordinates : [ll[Math.floor(ll.length / 2)][1], ll[Math.floor(ll.length / 2)][0]];
     L.marker([c[1], c[0]], { interactive: false, icon: L.divIcon({ className: 'svLbl', iconSize: null, html: `<span>${r.kind === 'area' ? nf(svHa(r.pts), 2) + ' ha' : svLenTxt(svLen(r.pts))}</span>` }) }).addTo(gSurvey);
   });
@@ -670,7 +682,8 @@ function drawSurveys() {
 }
 function svStatsTxt(r) {
   const s = svStats(r);
-  return t('surveyStats').replace('{n}', s.n).replace('{acc}', nf(s.max, 1)).replace('{avg}', nf(s.avg, 1)).replace('{gap}', nf(s.gap, 0));
+  return t('surveyStats').replace('{n}', s.n).replace('{acc}', nf(s.max, 1)).replace('{avg}', nf(s.avg, 1)).replace('{gap}', nf(s.gap, 0))
+    + (s.edited ? ' · ' + t('svEdited').replace('{n}', s.edited) : '');
 }
 function updateSurveyBadge() { const n = (S.surveys || []).length; $('#surveyBadge').textContent = n; $('#surveyBadge').classList.toggle('hidden', !n); }
 function readSurveyOpts() {
@@ -701,20 +714,140 @@ function renderSurvey() {
   if (!L0.length) { el.innerHTML = `<p class="segHint">${t('surveyEmpty')}</p>`; return; }
   el.innerHTML = `<div class="card rows">` + L0.map((r, i) => `<div class="li svRow" data-i="${i}"><span class="swatch" style="background:${SURVEY_COL}"></span>`
     + `<button class="meta" data-act="zoom" style="border:0;background:none;text-align:left;color:inherit;padding:0"><b>${kmlEsc(svName(r))} <em>${svWhat(r)}</em></b><span class="mono muted">${svStatsTxt(r)}</span></button>`
-    + `<span class="acts">${r.kind === 'area' ? `<button class="btn" data-act="farm" ${r.inFarm ? 'disabled' : ''}>${t(r.inFarm ? 'surveyInFarm' : 'surveyUseFarm')}</button>` : ''}<button class="btn danger" data-act="del" aria-label="Delete">${svg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>')}</button></span></div>`).join('') + `</div>`;
+    + `<span class="acts"><button class="btn" data-act="edit">${t('svEdit')}</button>${r.kind === 'area' ? `<button class="btn" data-act="farm" ${r.inFarm ? 'disabled' : ''}>${t(r.inFarm ? 'surveyInFarm' : 'surveyUseFarm')}</button>` : ''}<button class="btn danger" data-act="del" aria-label="Delete">${svg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>')}</button></span></div>`).join('') + `</div>`;
   el.querySelectorAll('.svRow').forEach(row => row.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const r = L0[+row.dataset.i], act = b.dataset.act;
     if (act === 'zoom') { closeAllSheets(); map.fitBounds(L.polyline(r.pts.map(p => [p[0], p[1]])).getBounds(), { padding: [40, 40], maxZoom: 19 }); }
     if (act === 'farm') surveyToFarm(r);
-    if (act === 'del' && confirm(t('surveyDel'))) { S.surveys.splice(S.surveys.indexOf(r), 1); persist(); drawSurveys(); renderSurvey(); }
+    if (act === 'edit') startSvEdit(r);
+    if (act === 'del' && confirm(t('surveyDel'))) { S.surveys.splice(S.surveys.indexOf(r), 1);
+      if (r.inFarm && S.farmGeo) { S.farmGeo.features = S.farmGeo.features.filter(f => !(f.properties && f.properties.survey_id === r.id)); if (!S.farmGeo.features.length) S.farmGeo = null; drawFarm(); refreshAll(); } persist(); drawSurveys(); renderSurvey(); }
   }));
 }
 function surveyToFarm(r) {
-  const poly = svPoly(r.pts); poly.properties = { name: svName(r), source: 'Field Scout precise mapping', max_accuracy_m: svStats(r).max };
+  const poly = svPoly(r.pts); poly.properties = { name: svName(r), source: 'Field Scout precise mapping', max_accuracy_m: svStats(r).max, survey_id: r.id };
   S.farmGeo = S.farmGeo || { type: 'FeatureCollection', features: [] };
   S.farmGeo.features.push(poly); r.inFarm = true;
   if (!S.farm) S.farm = svName(r);
   drawFarm(); refreshAll(); persist(); renderSurvey(); toast(t('surveyAdded'), 2500);
+}
+
+// ---------------------------------------------------------------- edit a mapped area / line
+// Drag a vertex to move it, tap it to delete it, drag a midpoint handle to insert a vertex.
+// Moved / inserted vertices lose their GPS accuracy (stored as null = edited by hand).
+let svEdit = null;        // {r, pts, hist:[], layer}
+function startSvEdit(r) {
+  if (survey) return toast(t('svEditBusy'));
+  if (svEdit) endSvEdit(false);
+  closeAllSheets();
+  svEdit = { r, pts: r.pts.map(p => p.slice()), hist: [], layer: L.layerGroup().addTo(map) };
+  document.body.classList.add('editing');
+  drawSurveys();
+  map.fitBounds(L.polyline(r.pts.map(p => [p[0], p[1]])).getBounds(), { padding: [50, 50], maxZoom: 19 });
+  drawSvEdit(); updateEditBanner();
+  $('#editBanner').classList.remove('hidden');
+  toast(t('svEditHelp'), 5000);
+}
+const svEditClosed = () => svEdit && svEdit.r.kind === 'area';
+function svEditPush() { svEdit.hist.push(svEdit.pts.map(p => p.slice())); if (svEdit.hist.length > 100) svEdit.hist.shift(); }
+function svEditUndo() {
+  if (!svEdit.hist.length) return toast(t('nothingUndo'));
+  svEdit.pts = svEdit.hist.pop(); drawSvEdit(); updateEditBanner(); toast(t('undone'));
+}
+function drawSvEdit() {
+  const E = svEdit; if (!E) return;
+  E.layer.clearLayers();
+  const ll = E.pts.map(p => [p[0], p[1]]), closed = svEditClosed();
+  const shape = closed
+    ? L.polygon(ll, { color: SURVEY_COL, weight: 2.5, fillColor: SURVEY_COL, fillOpacity: .1, dashArray: '6 5', interactive: false })
+    : L.polyline(ll, { color: SURVEY_COL, weight: 3, dashArray: '6 5', interactive: false });
+  shape.addTo(E.layer);
+  const vIcon = L.divIcon({ className: 'vtx', iconSize: null }), mIcon = L.divIcon({ className: 'vtxMid', iconSize: null });
+  const minN = closed ? 3 : 2;
+  E.pts.forEach((p, i) => {
+    const m = L.marker([p[0], p[1]], { icon: vIcon, draggable: true, autoPan: true, keyboard: false, zIndexOffset: 1000 }).addTo(E.layer);
+    m.on('dragstart', () => svEditPush());
+    m.on('drag', ev => { const c = ev.target.getLatLng(); E.pts[i] = [+c.lat.toFixed(8), +c.lng.toFixed(8), null, E.pts[i][3]]; ll[i] = [c.lat, c.lng]; shape.setLatLngs(ll); });
+    m.on('dragend', () => { drawSvEdit(); updateEditBanner(); });
+    m.on('click', () => {
+      if (E.pts.length <= minN) return toast(t(closed ? 'svEditMin' : 'svEditMinLine'));
+      svEditPush(); E.pts.splice(i, 1); drawSvEdit(); updateEditBanner();
+    });
+  });
+  // midpoint handles (skip when the map would get crowded)
+  const n = E.pts.length, segs = closed ? n : n - 1;
+  if (segs > 800) return;
+  for (let i = 0; i < segs; i++) {
+    const a = E.pts[i], b = E.pts[(i + 1) % n];
+    const mid = L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], { icon: mIcon, draggable: true, autoPan: true, keyboard: false, zIndexOffset: 500 }).addTo(E.layer);
+    let added = false;
+    const add = c => { svEditPush(); E.pts.splice(i + 1, 0, [+c.lat.toFixed(8), +c.lng.toFixed(8), null, Date.now()]); added = true; };
+    mid.on('dragstart', ev => add(ev.target.getLatLng()));
+    mid.on('drag', ev => { const c = ev.target.getLatLng(); E.pts[i + 1] = [+c.lat.toFixed(8), +c.lng.toFixed(8), null, E.pts[i + 1][3]]; shape.setLatLngs(E.pts.map(p => [p[0], p[1]])); });
+    mid.on('dragend', () => { drawSvEdit(); updateEditBanner(); });
+    mid.on('click', ev => { if (!added) { add(ev.target.getLatLng()); drawSvEdit(); updateEditBanner(); } });
+  }
+}
+function updateEditBanner() {
+  if (!svEdit) return;
+  const tmp = { ...svEdit.r, pts: svEdit.pts };
+  $('#editBTitle').textContent = svName(svEdit.r);
+  $('#btnEditCancel').title = $('#btnEditCancel').ariaLabel = t('cancel'); $('#btnEditSimplify').title = $('#btnEditSimplify').ariaLabel = t('svSimplifyBtn');
+  $('#editBInfo').textContent = t('svEditInfo').replace('{n}', svEdit.pts.length).replace('{what}', svWhat(tmp));
+}
+function svSimplify() {
+  if (!svEdit) return;
+  const v = prompt(t('svSimplifyAsk'), '0.5'); if (v == null) return;
+  const tolM = Math.max(0.05, parseFloat(String(v).replace(',', '.')) || 0.5);
+  const closed = svEditClosed(), pts = svEdit.pts;
+  // Douglas-Peucker in local metres, keeps original vertices (and their accuracy)
+  const k = Math.cos(pts[0][0] * Math.PI / 180) * 111320, xy = pts.map(p => [p[1] * k, p[0] * 111320]);
+  const keep = new Array(pts.length).fill(false);
+  const dp = (a, b) => {
+    let md = 0, mi = -1; const [x1, y1] = xy[a], [x2, y2] = xy[b], L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    for (let i = a + 1; i < b; i++) {
+      const [x, y] = xy[i]; let tt = L2 ? ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / L2 : 0; tt = Math.max(0, Math.min(1, tt));
+      const d = Math.hypot(x - (x1 + tt * (x2 - x1)), y - (y1 + tt * (y2 - y1)));
+      if (d > md) { md = d; mi = i; }
+    }
+    if (md > tolM && mi > 0) { keep[mi] = true; dp(a, mi); dp(mi, b); }
+  };
+  if (closed) {   // split the ring at the vertex farthest from the first one
+    let far = 0, fd = 0; xy.forEach((p, i) => { const d = Math.hypot(p[0] - xy[0][0], p[1] - xy[0][1]); if (d > fd) { fd = d; far = i; } });
+    keep[0] = keep[far] = true; dp(0, far);
+    xy.push(xy[0]); keep.push(true); dp(far, xy.length - 1); xy.pop(); keep.pop();
+  } else { keep[0] = keep[pts.length - 1] = true; dp(0, pts.length - 1); }
+  const out = pts.filter((_, i) => keep[i]);
+  if (out.length >= pts.length || out.length < (closed ? 3 : 2)) return toast(t('svSimplifyNone'));
+  svEditPush(); const a = pts.length; svEdit.pts = out; drawSvEdit(); updateEditBanner();
+  toast(t('svSimplified').replace('{a}', a).replace('{b}', out.length).replace('{m}', nf(tolM, 1)), 3500);
+}
+function svRename() {
+  if (!svEdit) return;
+  const v = prompt(t('svRename'), svName(svEdit.r)); if (v == null) return;
+  svEdit.r.name = v.trim() || undefined; if (!svEdit.r.name) delete svEdit.r.name;
+  updateEditBanner(); persist();
+}
+function endSvEdit(save) {
+  const E = svEdit; if (!E) return;
+  if (save) {
+    const minN = svEditClosed() ? 3 : 2;
+    if (E.pts.length < minN) return toast(t(svEditClosed() ? 'svEditMin' : 'svEditMinLine'));
+    S.undo.push({ op: 'svedit', id: E.r.id, pts: E.r.pts });
+    E.r.pts = E.pts; E.r.edited = Date.now();
+    if (E.r.inFarm) svSyncFarm(E.r);
+  } else if (E.hist.length && !confirm(t('svEditDiscard'))) return;
+  map.removeLayer(E.layer); svEdit = null;
+  document.body.classList.remove('editing'); $('#editBanner').classList.add('hidden');
+  drawSurveys(); updateSurveyBadge(); persist();
+  if (save) toast(t('svEditSaved') + (E.r.inFarm ? ' · ' + t('svFarmUpdated') : ''), 2500);
+}
+// keep the farm polygon that came from this item in step with it
+function svSyncFarm(r) {
+  const f = S.farmGeo && S.farmGeo.features.find(f => f.properties && f.properties.survey_id === r.id);
+  if (!f) return;
+  f.geometry = svPoly(r.pts).geometry; f.properties.name = svName(r);
+  drawFarm(); refreshAll();
 }
 function surveyKmlFolder() {
   const L0 = S.surveys || []; if (!L0.length) return '';
@@ -726,7 +859,7 @@ function surveyKmlFolder() {
       : `<LineString><tessellate>1</tessellate><coordinates>${coords.join(' ')}</coordinates></LineString>`;
     return `<Placemark><name>${kmlEsc(svName(r))} – ${r.kind === 'area' ? nf(svHa(r.pts), 2) + ' ha' : svLenTxt(svLen(r.pts))}</name><styleUrl>#survey</styleUrl>`
       + ext({ kind: r.kind, area_ha: r.kind === 'area' ? +svHa(r.pts).toFixed(4) : null, length_m: Math.round(svLen(r.pts, r.kind === 'area')), points: s.n,
-              accuracy_limit_m: r.maxAcc, accuracy_max_m: s.max, accuracy_avg_m: +s.avg.toFixed(2), longest_gap_m: Math.round(s.gap), operator: r.op, timestamp: new Date(r.ts).toISOString() })
+              accuracy_limit_m: r.maxAcc, accuracy_max_m: s.max, accuracy_avg_m: +s.avg.toFixed(2), longest_gap_m: Math.round(s.gap), edited_points: s.edited || null, operator: r.op, timestamp: new Date(r.ts).toISOString() })
       + geom + `</Placemark>`;
   }).join('');
   return `${st}<Folder><name>Precise mapping (GPS-filtered track)</name>${pms}</Folder>`;
@@ -1335,6 +1468,7 @@ function deleteFeature(id) {
   persist(); refreshAll(); toast(t('deleted'));
 }
 function undo() {
+  if (svEdit) return svEditUndo();
   if (survey && survey.pts.length) { survey.pts.pop(); drawSurveyLive(); updateSurveyBanner(); persistSurvey(); return toast(t('undone')); }
   const u = S.undo.pop(); if (!u) return toast(t('nothingUndo'));
   if (u.op === 'add') {
@@ -1351,6 +1485,8 @@ function undo() {
     S.features = S.features.filter(f => !u.ids.includes(f.id));
     S.lines = S.lines.filter(l => !u.lineIds.includes(l.id));
     S.features.forEach(f => { if (u.lineIds.includes(f.lineId)) delete f.lineId; });
+  } else if (u.op === 'svedit') {
+    const r = (S.surveys || []).find(x => x.id === u.id); if (r) { r.pts = u.pts; if (r.inFarm) svSyncFarm(r); drawSurveys(); }
   } else if (u.op === 'survey') {
     S.surveys = (S.surveys || []).filter(r => r.id !== u.id); drawSurveys(); updateSurveyBadge();
   } else if (u.op === 'retype') {
@@ -1524,6 +1660,7 @@ function cancelTapPick(reopen = false) {
   $('#tapBanner').classList.add('hidden'); $('#crosshair').classList.add('hidden');
   if (reopen && cap) $('#sheet').classList.remove('hidden');
 }
+map.on('popupopen', e => { const b = e.popup.getElement()?.querySelector('[data-svedit]'); if (b) b.onclick = () => { map.closePopup(); const r = (S.surveys || []).find(x => x.id === b.dataset.svedit); if (r) startSvEdit(r); }; });
 map.on('click', e => {
   if (!tapPicking) return;
   const c = isDesk() ? e.latlng : map.getCenter();
@@ -1927,7 +2064,7 @@ function applyLang() {
   updateLineBanner(); updateStats();
   if (!fix) $('#gpsText').textContent = t(gpsDenied ? 'gpsOff' : 'gpsWait');
   if (!$('#tour').classList.contains('hidden')) renderTour();
-  if (typeof gSurvey !== 'undefined') { drawSurveys(); updateSurveyBanner(); if (!$('#survey').classList.contains('hidden')) renderSurvey(); }
+  if (typeof gSurvey !== 'undefined') { drawSurveys(); updateSurveyBanner(); updateEditBanner(); if (!$('#survey').classList.contains('hidden')) renderSurvey(); }
   if (typeof gAreas !== 'undefined') { drawAreas(); if (!$('#areas').classList.contains('hidden')) renderAreas(); }
   if (!$('#gpsBanner').classList.contains('hidden')) showGpsHelp();
 }
@@ -1994,6 +2131,10 @@ function wire() {
   $('#btnSurveyStart').onclick = startSurvey;
   $('#btnSurveyPause').onclick = toggleSurveyPause;
   $('#btnSurveyFinish').onclick = finishSurvey;
+  $('#btnEditSave').onclick = () => endSvEdit(true);
+  $('#btnEditCancel').onclick = () => endSvEdit(false);
+  $('#btnEditSimplify').onclick = svSimplify;
+  $('#editBTitle').onclick = svRename;
   $('#inSurveyAcc').oninput = renderSurveyGps;
   $$('#surveyKind button').forEach(b => b.onclick = () => $$('#surveyKind button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }));
   $('#btnAreasClose').onclick = closeAllSheets;
@@ -2046,4 +2187,4 @@ function wire() {
 })();
 
 // expose for tests
-window.__scout = { S, surveyFix, survey: () => survey, planAreas, passesFor, bestHeading, buildKml, computeAvg, zoneOf, map, map3d: () => map3d, addTrackPoint, trackStats, me: () => mePos, heading: () => meHeading };
+window.__scout = { S, surveyFix, survey: () => survey, svEdit: () => svEdit, startSvEdit, endSvEdit, svSimplify, planAreas, passesFor, bestHeading, buildKml, computeAvg, zoneOf, map, map3d: () => map3d, addTrackPoint, trackStats, me: () => mePos, heading: () => meHeading };

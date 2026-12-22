@@ -495,3 +495,22 @@ body.is3d #surveyBanner{display:none!important}
 #btnSurveyPause{padding:8px;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
 #btnSurveyPause svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
 #btnSurveyPause svg .fill{fill:currentColor;stroke-width:1.5;stroke-linejoin:round}
+.popBtns{margin-top:8px;display:flex}.popBtns .btn{flex:1}
+
+/* ---------- edit a mapped area ---------- */
+#editBanner{--c:#e0559b}
+#editBanner .bTxt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#editBanner .bTxt span{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#btnEditSimplify,#btnEditCancel{padding:8px;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+#btnEditSimplify svg,#btnEditCancel svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
+#btnEditSimplify svg .fill{fill:currentColor}
+.vtx{width:16px!important;height:16px!important;margin:-8px 0 0 -8px!important;border-radius:50%;background:#fff;border:3px solid #e0559b;box-shadow:0 1px 4px rgba(0,0,0,.45);touch-action:none}
+.vtx::after{content:"";position:absolute;inset:-12px;border-radius:50%}
+.vtx.leaflet-drag-target,.vtx:active{background:#e0559b;transform-origin:center}
+.vtxMid{width:12px!important;height:12px!important;margin:-6px 0 0 -6px!important;border-radius:50%;background:rgba(224,85,155,.45);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35);touch-action:none}
+.vtxMid::after{content:"";position:absolute;inset:-12px;border-radius:50%}
+body.editing #palette,body.editing #coach,body.editing #surveyBanner,body.editing #lineBanner{display:none!important}
+body.is3d #editBanner{display:none!important}
+@media (min-width:900px){ body:has(.sheet:not(.hidden)) #editBanner{left:calc(50% - 250px + 218px)} }
+#btnEditCancel svg{stroke-width:2.4}
+@media (max-width:420px){#editBanner .bIc{display:none}#editBanner{gap:8px}}
