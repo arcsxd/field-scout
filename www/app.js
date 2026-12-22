@@ -312,7 +312,7 @@ const TILEMAP = {
 const IMG_KEYS = ['esri', 'esri-clarity'];
 let depthCache = {};
 try { depthCache = JSON.parse(localStorage.getItem('fs-depth') || '{}'); } catch {}
-let imgCap, depthSeq = 0;
+let imgCap, depthSeq = 0, editDeep = false;   // editDeep: editing a mapped area lets the map zoom past the imagery
 function tileXY(lat, lon, z) {
   const n = 2 ** z, r = lat * Math.PI / 180;
   return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)];
@@ -348,7 +348,7 @@ function setImgCap(z) {
     l.options.maxNativeZoom = z ?? (l.options.cacheKey === 'esri' ? 18 : 19);
     if (l._map) l._resetView();
   }
-  map.setMaxZoom(z ?? 21);          // zooms out by itself if the view is deeper than the imagery
+  map.setMaxZoom(editDeep ? 22 : (z ?? 21));          // zooms out by itself if the view is deeper than the imagery
   syncSat3d();
 }
 let depthTimer;
@@ -742,8 +742,9 @@ function startSvEdit(r) {
   closeAllSheets();
   svEdit = { r, pts: r.pts.map(p => p.slice()), hist: [], layer: L.layerGroup().addTo(map) };
   document.body.classList.add('editing');
+  editDeep = true; map.setMaxZoom(22);
   drawSurveys();
-  map.fitBounds(L.polyline(r.pts.map(p => [p[0], p[1]])).getBounds(), { padding: [50, 50], maxZoom: 19 });
+  map.fitBounds(L.polyline(r.pts.map(p => [p[0], p[1]])).getBounds(), { padding: [50, 50], maxZoom: 20 });
   drawSvEdit(); updateEditBanner();
   $('#editBanner').classList.remove('hidden');
   toast(t('svEditHelp'), 5000);
@@ -764,11 +765,16 @@ function drawSvEdit() {
   shape.addTo(E.layer);
   const vIcon = L.divIcon({ className: 'vtx', iconSize: null }), mIcon = L.divIcon({ className: 'vtxMid', iconSize: null });
   const minN = closed ? 3 : 2;
+  // handles closer than ~18 px on screen are skipped (zoom in to reach them)
+  const scr = E.pts.map(p => map.latLngToLayerPoint([p[0], p[1]]));
+  let lastShown = null;
+  const show = E.pts.map((p, i) => { if (!lastShown || scr[i].distanceTo(lastShown) >= 18 || i === E.pts.length - 1) { lastShown = scr[i]; return true; } return false; });
   E.pts.forEach((p, i) => {
+    if (!show[i]) return;
     const m = L.marker([p[0], p[1]], { icon: vIcon, draggable: true, autoPan: true, keyboard: false, zIndexOffset: 1000 }).addTo(E.layer);
-    m.on('dragstart', () => svEditPush());
-    m.on('drag', ev => { const c = ev.target.getLatLng(); E.pts[i] = [+c.lat.toFixed(8), +c.lng.toFixed(8), null, E.pts[i][3]]; ll[i] = [c.lat, c.lng]; shape.setLatLngs(ll); });
-    m.on('dragend', () => { drawSvEdit(); updateEditBanner(); });
+    m.on('dragstart', ev => { svEditPush(); loupeStart(ev.target.getLatLng(), closed, E.pts); });
+    m.on('drag', ev => { const c = ev.target.getLatLng(); E.pts[i] = [+c.lat.toFixed(8), +c.lng.toFixed(8), null, E.pts[i][3]]; ll[i] = [c.lat, c.lng]; shape.setLatLngs(ll); loupeMove(c, E.pts); });
+    m.on('dragend', () => { loupeEnd(); drawSvEdit(); updateEditBanner(); });
     m.on('click', () => {
       if (E.pts.length <= minN) return toast(t(closed ? 'svEditMin' : 'svEditMinLine'));
       svEditPush(); E.pts.splice(i, 1); drawSvEdit(); updateEditBanner();
@@ -776,18 +782,61 @@ function drawSvEdit() {
   });
   // midpoint handles (skip when the map would get crowded)
   const n = E.pts.length, segs = closed ? n : n - 1;
-  if (segs > 800) return;
   for (let i = 0; i < segs; i++) {
     const a = E.pts[i], b = E.pts[(i + 1) % n];
+    if (scr[i].distanceTo(scr[(i + 1) % n]) < 44) continue;
     const mid = L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], { icon: mIcon, draggable: true, autoPan: true, keyboard: false, zIndexOffset: 500 }).addTo(E.layer);
     let added = false;
     const add = c => { svEditPush(); E.pts.splice(i + 1, 0, [+c.lat.toFixed(8), +c.lng.toFixed(8), null, Date.now()]); added = true; };
-    mid.on('dragstart', ev => add(ev.target.getLatLng()));
-    mid.on('drag', ev => { const c = ev.target.getLatLng(); E.pts[i + 1] = [+c.lat.toFixed(8), +c.lng.toFixed(8), null, E.pts[i + 1][3]]; shape.setLatLngs(E.pts.map(p => [p[0], p[1]])); });
-    mid.on('dragend', () => { drawSvEdit(); updateEditBanner(); });
+    mid.on('dragstart', ev => { add(ev.target.getLatLng()); loupeStart(ev.target.getLatLng(), closed, E.pts); });
+    mid.on('drag', ev => { const c = ev.target.getLatLng(); E.pts[i + 1] = [+c.lat.toFixed(8), +c.lng.toFixed(8), null, E.pts[i + 1][3]]; shape.setLatLngs(E.pts.map(p => [p[0], p[1]])); loupeMove(c, E.pts); });
+    mid.on('dragend', () => { loupeEnd(); drawSvEdit(); updateEditBanner(); });
     mid.on('click', ev => { if (!added) { add(ev.target.getLatLng()); drawSvEdit(); updateEditBanner(); } });
   }
 }
+
+// Magnifier: the finger hides the point being dragged, so show a zoomed view of it above the finger.
+let loupeMap = null, loupeShape = null, loupeGhost = null, loupeBase = [], loupeBaseId = null;
+const LOUPE_ZOOM_ADD = 3, LOUPE_R = 84;
+function loupeStart(latlng, closed, pts) {
+  const el = $('#loupe');
+  if (!loupeMap) {
+    loupeMap = L.map('loupeMap', { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false,
+      boxZoom: false, keyboard: false, tap: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false, inertia: false, maxZoom: 24, zoomSnap: 0 });
+  }
+  if (loupeBaseId !== S.basemap) {
+    loupeBase.forEach(l => loupeMap.removeLayer(l));
+    const bm = BASEMAPS.find(b => b.id === S.basemap) || BASEMAPS[0];
+    loupeBase = bm.make(); loupeBase.forEach(l => { l.options.maxZoom = 24; l.addTo(loupeMap); });
+    loupeBaseId = S.basemap;
+  }
+  if (loupeShape) loupeMap.removeLayer(loupeShape);
+  if (loupeGhost) loupeMap.removeLayer(loupeGhost);
+  const ll = pts.map(p => [p[0], p[1]]);
+  loupeShape = (closed ? L.polygon(ll, { fillOpacity: .08 }) : L.polyline(ll)).setStyle({ color: SURVEY_COL, weight: 2.5, interactive: false }).addTo(loupeMap);
+  loupeGhost = L.circleMarker(latlng, { radius: 5, color: '#fff', weight: 2, dashArray: '2 3', fill: false, interactive: false }).addTo(loupeMap);
+  loupeStart.from = L.latLng(latlng);
+  el.classList.remove('hidden');
+  loupeMap.invalidateSize(false);
+  loupeMove(latlng, pts);
+}
+function loupeMove(latlng, pts) {
+  if (!loupeMap) return;
+  const el = $('#loupe');
+  const z = Math.min(map.getZoom() + LOUPE_ZOOM_ADD, 24);
+  loupeMap.setView(latlng, z, { animate: false });
+  if (pts) loupeShape.setLatLngs(pts.map(p => [p[0], p[1]]));
+  // place it above the finger; near the top of the screen, put it beside the finger instead
+  const rc = map.getContainer().getBoundingClientRect(), pt = map.latLngToContainerPoint(latlng);
+  const fx = rc.left + pt.x, fy = rc.top + pt.y, W = window.innerWidth;
+  let cx = fx, cy = fy - LOUPE_R - 70;
+  if (cy - LOUPE_R < 70) { cy = Math.max(70 + LOUPE_R, fy); cx = fx + (fx < W / 2 ? 1 : -1) * (LOUPE_R + 60); }
+  cx = Math.min(Math.max(cx, LOUPE_R + 6), W - LOUPE_R - 6);
+  el.style.left = (cx - LOUPE_R) + 'px'; el.style.top = (cy - LOUPE_R) + 'px';
+  const d = loupeStart.from ? map.distance(loupeStart.from, latlng) : 0;
+  $('#loupeTxt').textContent = `↔ ${d < 10 ? nf(d, 2) : nf(d, 1)} m`;
+}
+function loupeEnd() { $('#loupe').classList.add('hidden'); }
 function updateEditBanner() {
   if (!svEdit) return;
   const tmp = { ...svEdit.r, pts: svEdit.pts };
@@ -838,7 +887,8 @@ function endSvEdit(save) {
     if (E.r.inFarm) svSyncFarm(E.r);
   } else if (E.hist.length && !confirm(t('svEditDiscard'))) return;
   map.removeLayer(E.layer); svEdit = null;
-  document.body.classList.remove('editing'); $('#editBanner').classList.add('hidden');
+  document.body.classList.remove('editing'); $('#editBanner').classList.add('hidden'); loupeEnd();
+  editDeep = false; map.setMaxZoom(imgCap ?? 21);
   drawSurveys(); updateSurveyBadge(); persist();
   if (save) toast(t('svEditSaved') + (E.r.inFarm ? ' · ' + t('svFarmUpdated') : ''), 2500);
 }
@@ -1660,6 +1710,7 @@ function cancelTapPick(reopen = false) {
   $('#tapBanner').classList.add('hidden'); $('#crosshair').classList.add('hidden');
   if (reopen && cap) $('#sheet').classList.remove('hidden');
 }
+map.on('zoomend', () => { if (svEdit) drawSvEdit(); });
 map.on('popupopen', e => { const b = e.popup.getElement()?.querySelector('[data-svedit]'); if (b) b.onclick = () => { map.closePopup(); const r = (S.surveys || []).find(x => x.id === b.dataset.svedit); if (r) startSvEdit(r); }; });
 map.on('click', e => {
   if (!tapPicking) return;
