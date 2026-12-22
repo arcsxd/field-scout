@@ -514,3 +514,16 @@ body.is3d #editBanner{display:none!important}
 @media (min-width:900px){ body:has(.sheet:not(.hidden)) #editBanner{left:calc(50% - 250px + 218px)} }
 #btnEditCancel svg{stroke-width:2.4}
 @media (max-width:420px){#editBanner .bIc{display:none}#editBanner{gap:8px}}
+
+/* ---------- magnifier while dragging a vertex ---------- */
+#loupe{position:fixed;z-index:1500;width:168px;height:168px;border-radius:50%;overflow:hidden;pointer-events:none;
+  border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(224,85,155,.9),0 10px 30px rgba(0,0,0,.45);background:#222}
+#loupe.hidden{display:none}
+#loupeMap{position:absolute;inset:0;background:#2a2f35}
+#loupeMap .leaflet-control-container{display:none}
+.loupeX{position:absolute;inset:0;pointer-events:none}
+.loupeX::before,.loupeX::after{content:"";position:absolute;left:50%;top:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.loupeX::before{width:30px;height:2px;margin:-1px 0 0 -15px}
+.loupeX::after{width:2px;height:30px;margin:-15px 0 0 -1px}
+#loupeTxt{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#fff;font-size:11.5px;font-weight:700;
+  padding:2px 7px;border-radius:7px;white-space:nowrap;font-variant-numeric:tabular-nums}
