@@ -58,6 +58,15 @@ const I18N = {
     heightShort:'Height', statObs:'Obstacles', statLines:'Lines', statTrack:'Track', secSession:'Session', secExport:'Export', secFarm:'Farm boundaries', secView:'View', secLook:'Appearance', themeAuto:'Automatic', themeLight:'Light', themeDark:'Dark', themeHint:'Automatic follows your device and switches with it.',
     accLbl:'Accuracy', methodLbl:'Method', movedLbl:'moved', listEmpty:'No obstacles yet. Tap a type at the bottom of the map to mark one.',
     coach:'Tap a type to mark an obstacle at your position', lineHint:'Save poles in order', tapTitle:'Pick on map', sheetSub:'New obstacle', sheetSubEdit:'Editing',
+    secSurvey:'Map by tracking', surveyOpen:'Map an area by walking or driving', surveyTitle:'Map by tracking', surveySub:'Only precise GPS fixes are kept',
+    surveyHint:'Walk or drive along the boundary. A point is recorded only when the GPS reports an accuracy within the limit; imprecise fixes are thrown away and the line waits for precision to come back.',
+    surveyArea:'Area (closed)', surveyLine:'Line (open)', surveyMaxAcc:'Max. accuracy', surveyStep:'Point every',
+    surveyStart:'Start mapping', surveyPause:'Pause', surveyResume:'Resume', surveyRec:'Mapping', surveyWait:'Waiting for GPS', surveyPausedT:'Paused',
+    surveyInfo:'{n} pts · {len} · {acc}', surveyGpsNow:'GPS now: ±{a} m', surveyGpsOk:'GPS now: ±{a} m — precise enough', surveyGpsNone:'No GPS position yet',
+    surveyFew:'Too few precise points to save ({n})', surveySaved:'Saved: {what}', surveyCancel:'Discard this mapping?', surveyDel:'Delete this mapped item?',
+    surveyN:'Mapped area {i}', surveyLineN:'Mapped line {i}', surveyUseFarm:'Use as farm', surveyInFarm:'In farm', surveyAdded:'Added to the farm boundaries',
+    surveyStats:'{n} pts · ≤ ±{acc} m (avg ±{avg} m) · longest gap {gap} m', surveyEmpty:'Nothing mapped yet.', surveyBusy:'A mapping is already running',
+    surveyDiscard:'Discard',
     secAreas:'Mapping areas · Pelican 2', planAreas:'Create mapping areas', areasTitle:'Mapping areas', areasSub:'Pelican 2 · long passes, few turns',
     areasHint:'Covers the spray areas plus the strip where the aircraft turns. Each area is flown in straight parallel passes; the direction with the fewest turns is chosen for you and no pass is split between two areas.',
     areasNeedFarm:'Load the farm KML/KMZ with the spray areas first (Menu › Farm boundaries).',
@@ -119,6 +128,15 @@ const I18N = {
     heightShort:'Altura', statObs:'Obstáculos', statLines:'Linhas', statTrack:'Trilha', secSession:'Sessão', secExport:'Exportar', secFarm:'Limites da fazenda', secView:'Visualizar', secLook:'Aparência', themeAuto:'Automático', themeLight:'Claro', themeDark:'Escuro', themeHint:'Automático acompanha o aparelho e troca junto com ele.',
     accLbl:'Precisão', methodLbl:'Método', movedLbl:'movido', listEmpty:'Nenhum obstáculo ainda. Toque em um tipo na parte de baixo do mapa para marcar.',
     coach:'Toque em um tipo para marcar um obstáculo na sua posição', lineHint:'Salve os postes em ordem', tapTitle:'Marcar no mapa', sheetSub:'Novo obstáculo', sheetSubEdit:'Editando',
+    secSurvey:'Mapear pelo rastreio', surveyOpen:'Mapear área andando ou de carro', surveyTitle:'Mapear pelo rastreio', surveySub:'Só grava pontos de GPS precisos',
+    surveyHint:'Ande ou dirija pelo limite. O ponto só é gravado quando o GPS informa precisão dentro do limite; leituras imprecisas são descartadas e a linha espera a precisão voltar.',
+    surveyArea:'Área (fechada)', surveyLine:'Linha (aberta)', surveyMaxAcc:'Precisão máx.', surveyStep:'Ponto a cada',
+    surveyStart:'Começar a mapear', surveyPause:'Pausar', surveyResume:'Continuar', surveyRec:'Mapeando', surveyWait:'Esperando GPS', surveyPausedT:'Pausado',
+    surveyInfo:'{n} pts · {len} · {acc}', surveyGpsNow:'GPS agora: ±{a} m', surveyGpsOk:'GPS agora: ±{a} m — precisão suficiente', surveyGpsNone:'Ainda sem posição de GPS',
+    surveyFew:'Poucos pontos precisos para salvar ({n})', surveySaved:'Salvo: {what}', surveyCancel:'Descartar este mapeamento?', surveyDel:'Apagar este item mapeado?',
+    surveyN:'Área mapeada {i}', surveyLineN:'Linha mapeada {i}', surveyUseFarm:'Usar na fazenda', surveyInFarm:'Na fazenda', surveyAdded:'Adicionada aos limites da fazenda',
+    surveyStats:'{n} pts · ≤ ±{acc} m (média ±{avg} m) · maior falha {gap} m', surveyEmpty:'Nada mapeado ainda.', surveyBusy:'Já existe um mapeamento em andamento',
+    surveyDiscard:'Descartar',
     secAreas:'Áreas de mapeamento · Pelican 2', planAreas:'Criar áreas de mapeamento', areasTitle:'Áreas de mapeamento', areasSub:'Pelican 2 · tiros longos, poucas manobras',
     areasHint:'Cobre as áreas de pulverização mais a faixa onde a aeronave manobra. Cada área é voada em faixas retas e paralelas; a direção com menos manobras é escolhida automaticamente e nenhuma faixa é dividida entre duas áreas.',
     areasNeedFarm:'Carregue antes o KML/KMZ da fazenda com as áreas de pulverização (Menu › Limites da fazenda).',
@@ -199,6 +217,7 @@ const S = {
   lines: [],      // {id,kind,pointIds:[],ts,op}
   track: [],      // [[lat,lon,ts,acc]]
   farmGeo: null,  // GeoJSON FeatureCollection of imported farm
+  surveys: [],    // precise mapping by tracking: {id,kind:'area'|'line',pts:[[lat,lon,acc,ts]],maxAcc,step,ts,op,inFarm}
   undo: [],       // stack of {op, data}
 };
 let saveTimer;
@@ -418,6 +437,8 @@ function onPos(p) {
   fixListeners.forEach(f => f(fix));
   updateBand(); updateRec();
   if (tracking && !nativeBg) addTrackPoint(fix);
+  if (survey && surveyWatchId == null) surveyFix(fix);
+  renderSurveyGps();
 }
 let gpsWatch = null, gpsDenied = false;
 function onPosErr(e) {
@@ -513,6 +534,202 @@ function drawTrack() {
   for (const p of S.track) { if (!p) { if (cur.length) segs.push(cur); cur = []; } else cur.push([p[0], p[1]]); }
   segs.forEach(s => L.polyline(s, { color: '#4aa3f0', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(gTrack));
   trackLine = L.polyline(cur, { color: '#4aa3f0', weight: 3, opacity: .85, dashArray: '6 6' }).addTo(gTrack);
+}
+
+// ---------------------------------------------------------------- precise mapping by tracking
+// Like the track, but only GPS fixes whose reported accuracy is within the limit (default 2 m)
+// become vertices. Imprecise fixes are discarded: the line waits until precision comes back.
+const SURVEY_COL = '#e0559b';
+const SURVEY_DEF = { maxAcc: 2, step: 1, kind: 'area' };
+const gSurvey = L.layerGroup().addTo(map);
+let survey = null;        // running: {kind,maxAcc,step,pts,paused,lastFix,rejected,ts}
+let surveyLive = null, surveyWatchId = null;
+const svOpts = () => ({ ...SURVEY_DEF, ...(S.surveyOpts || {}) });
+const svDist = (a, b) => turf.distance([a[1], a[0]], [b[1], b[0]], { units: 'meters' });
+function svLen(pts, closed) {
+  let m = 0; for (let i = 1; i < pts.length; i++) m += svDist(pts[i - 1], pts[i]);
+  if (closed && pts.length > 2) m += svDist(pts[pts.length - 1], pts[0]);
+  return m;
+}
+function svPoly(pts) {
+  const ring = pts.map(p => [p[1], p[0]]); ring.push(ring[0]);
+  return turf.polygon([ring]);
+}
+const svHa = pts => pts.length >= 3 ? turf.area(svPoly(pts)) / 10000 : 0;
+const svLenTxt = m => m >= 1000 ? nf(m / 1000, 2) + ' km' : nf(m, 0) + ' m';
+function svStats(s) {
+  const accs = s.pts.map(p => p[2]);
+  let gap = 0; for (let i = 1; i < s.pts.length; i++) gap = Math.max(gap, svDist(s.pts[i - 1], s.pts[i]));
+  return { n: s.pts.length, max: Math.max(...accs), avg: accs.reduce((a, b) => a + b, 0) / (accs.length || 1), gap };
+}
+// one GPS fix -> keep or throw away
+function surveyFix(f) {
+  if (!survey || survey.paused) return;
+  survey.lastFix = f;
+  const ok = f.acc != null && f.acc <= survey.maxAcc;
+  if (!ok) { survey.rejected++; return updateSurveyBanner(); }
+  const p = [+f.lat.toFixed(8), +f.lon.toFixed(8), Math.round(f.acc * 10) / 10, f.ts];
+  const last = survey.pts[survey.pts.length - 1];
+  if (last) {
+    const d = svDist(last, p), dt = Math.max(0.2, (f.ts - last[3]) / 1000);
+    if (d < survey.step) return updateSurveyBanner();     // standing still / too close
+    if (d / dt > 45) { survey.rejected++; return updateSurveyBanner(); }   // > 160 km/h: a bad jump
+  }
+  survey.pts.push(p);
+  drawSurveyLive(); updateSurveyBanner(); persistSurvey();
+}
+function persistSurvey() { S.surveyRun = survey ? { ...survey, lastFix: null } : null; persist(); }
+async function startSurvey() {
+  if (survey) return toast(t('surveyBusy'));
+  const o = readSurveyOpts();
+  survey = { kind: o.kind, maxAcc: o.maxAcc, step: o.step, pts: [], paused: false, lastFix: fix, rejected: 0, ts: Date.now() };
+  closeAllSheets(); await beginSurveyFeed();
+  if (fix) surveyFix(fix);
+  updateSurveyBanner(); drawSurveyLive(); persistSurvey();
+  if (fix) map.setView([fix.lat, fix.lon], Math.max(map.getZoom(), 18));
+}
+// GPS feed: website = the normal watch (screen kept on); native app = background watcher (screen off ok)
+async function beginSurveyFeed() {
+  if (isNative && Cap.Plugins && Cap.Plugins.BackgroundGeolocation && surveyWatchId == null) {
+    try {
+      surveyWatchId = await Cap.Plugins.BackgroundGeolocation.addWatcher({
+        backgroundMessage: 'Mapping boundary (precise GPS)', backgroundTitle: 'Field Scout', requestPermissions: true, stale: false, distanceFilter: 0
+      }, (loc, err) => { if (!err && loc) surveyFix({ lat: loc.latitude, lon: loc.longitude, acc: loc.accuracy, ts: loc.time || Date.now() }); });
+    } catch (e) { console.warn('bg survey', e); surveyWatchId = null; }
+  }
+  if (surveyWatchId == null) keepAwake(true);
+}
+async function endSurveyFeed() {
+  if (surveyWatchId != null) { try { await Cap.Plugins.BackgroundGeolocation.removeWatcher({ id: surveyWatchId }); } catch {} surveyWatchId = null; }
+  else if (!tracking) keepAwake(false);
+}
+function toggleSurveyPause() {
+  if (!survey) return;
+  survey.paused = !survey.paused; updateSurveyBanner(); persistSurvey();
+}
+async function finishSurvey() {
+  if (!survey) return;
+  const need = survey.kind === 'area' ? 3 : 2;
+  if (survey.pts.length < need) {
+    if (!confirm(t('surveyFew').replace('{n}', survey.pts.length) + '\n' + t('surveyCancel'))) return;
+    return stopSurvey();
+  }
+  const rec = { id: uid(), kind: survey.kind, pts: survey.pts, maxAcc: survey.maxAcc, step: survey.step, ts: survey.ts, op: S.operator || '' };
+  S.surveys = S.surveys || []; S.surveys.push(rec);
+  S.undo.push({ op: 'survey', id: rec.id });
+  await stopSurvey();
+  drawSurveys(); updateSurveyBadge();
+  toast(t('surveySaved').replace('{what}', svName(rec) + ' · ' + svWhat(rec)), 3500);
+}
+async function stopSurvey() {
+  survey = null; await endSurveyFeed();
+  $('#surveyBanner').classList.add('hidden');
+  drawSurveyLive(); persistSurvey();
+}
+function svName(r) {
+  const list = (S.surveys || []).filter(x => x.kind === r.kind), i = list.indexOf(r) + 1 || list.length + 1;
+  return t(r.kind === 'area' ? 'surveyN' : 'surveyLineN').replace('{i}', i);
+}
+const svWhat = r => r.kind === 'area' ? `${nf(svHa(r.pts), 2)} ha · ${svLenTxt(svLen(r.pts, true))}` : svLenTxt(svLen(r.pts));
+function updateSurveyBanner() {
+  const b = $('#surveyBanner');
+  if (!survey) return b.classList.add('hidden');
+  const f = survey.lastFix, precise = f && f.acc <= survey.maxAcc && Date.now() - f.ts < 10000;
+  b.classList.remove('hidden');
+  b.classList.toggle('paused', survey.paused); b.classList.toggle('waiting', !survey.paused && !precise);
+  $('#surveyBTitle').textContent = survey.paused ? t('surveyPausedT') : precise ? t('surveyRec') : t('surveyWait');
+  const len = survey.kind === 'area' ? `${nf(svHa(survey.pts), 2)} ha` : svLenTxt(svLen(survey.pts));
+  $('#surveyBInfo').textContent = (!survey.paused && !precise ? `±${f ? nf(f.acc, 1) : '–'} > ${nf(survey.maxAcc, 1)} m · ` : '') + `${survey.pts.length} pts · ${len}`;
+  const pb = $('#btnSurveyPause');
+  pb.innerHTML = survey.paused ? svg('<path d="M8 5v14l11-7z" class="fill"/>') : svg('<path d="M8 5v14M16 5v14"/>');
+  pb.setAttribute('aria-label', t(survey.paused ? 'surveyResume' : 'surveyPause')); pb.title = pb.getAttribute('aria-label');
+}
+function drawSurveyLive() {
+  if (surveyLive) { gSurvey.removeLayer(surveyLive); surveyLive = null; }
+  if (!survey || !survey.pts.length) return;
+  const ll = survey.pts.map(p => [p[0], p[1]]);
+  surveyLive = L.layerGroup().addTo(gSurvey);
+  if (survey.kind === 'area' && ll.length > 2) L.polygon(ll, { color: SURVEY_COL, weight: 0, fillColor: SURVEY_COL, fillOpacity: .12, interactive: false }).addTo(surveyLive);
+  L.polyline(ll, { color: SURVEY_COL, weight: 3.5, opacity: 1, interactive: false }).addTo(surveyLive);
+  if (survey.kind === 'area' && ll.length > 2) L.polyline([ll[ll.length - 1], ll[0]], { color: SURVEY_COL, weight: 2, opacity: .7, dashArray: '3 7', interactive: false }).addTo(surveyLive);
+  if (ll.length <= 600) ll.forEach(p => L.circleMarker(p, { radius: 2.5, color: '#fff', weight: 1, fillColor: SURVEY_COL, fillOpacity: 1, interactive: false }).addTo(surveyLive));
+}
+function drawSurveys() {
+  gSurvey.clearLayers(); surveyLive = null;
+  (S.surveys || []).forEach(r => {
+    const ll = r.pts.map(p => [p[0], p[1]]);
+    const pop = `<div class="pop"><div class="popTitle"><b>${kmlEsc(svName(r))} · ${svWhat(r)}</b><span>${svStatsTxt(r)}</span></div></div>`;
+    const lay = r.kind === 'area'
+      ? L.polygon(ll, { color: SURVEY_COL, weight: 3, opacity: 1, fillColor: SURVEY_COL, fillOpacity: .1 })
+      : L.polyline(ll, { color: SURVEY_COL, weight: 3.5, opacity: 1 });
+    lay.bindPopup(pop).addTo(gSurvey);
+    const c = r.kind === 'area' ? turf.pointOnFeature(svPoly(r.pts)).geometry.coordinates : [ll[Math.floor(ll.length / 2)][1], ll[Math.floor(ll.length / 2)][0]];
+    L.marker([c[1], c[0]], { interactive: false, icon: L.divIcon({ className: 'svLbl', iconSize: null, html: `<span>${r.kind === 'area' ? nf(svHa(r.pts), 2) + ' ha' : svLenTxt(svLen(r.pts))}</span>` }) }).addTo(gSurvey);
+  });
+  drawSurveyLive();
+}
+function svStatsTxt(r) {
+  const s = svStats(r);
+  return t('surveyStats').replace('{n}', s.n).replace('{acc}', nf(s.max, 1)).replace('{avg}', nf(s.avg, 1)).replace('{gap}', nf(s.gap, 0));
+}
+function updateSurveyBadge() { const n = (S.surveys || []).length; $('#surveyBadge').textContent = n; $('#surveyBadge').classList.toggle('hidden', !n); }
+function readSurveyOpts() {
+  const num = (sel, def, min, max) => { const v = parseFloat($(sel).value); return isNaN(v) || v < min ? def : Math.min(v, max); };
+  const kind = $('#surveyKind .on')?.dataset.k || svOpts().kind;
+  S.surveyOpts = { kind, maxAcc: num('#inSurveyAcc', SURVEY_DEF.maxAcc, 0.5, 20), step: num('#inSurveyStep', SURVEY_DEF.step, 0.2, 50) };
+  return S.surveyOpts;
+}
+function openSurvey() {
+  closeAllSheets();
+  const o = svOpts();
+  $('#inSurveyAcc').value = o.maxAcc; $('#inSurveyStep').value = o.step;
+  $$('#surveyKind button').forEach(b => { b.classList.toggle('on', b.dataset.k === o.kind); b.setAttribute('aria-checked', b.dataset.k === o.kind); });
+  $('#survey').classList.remove('hidden');
+  renderSurvey();
+}
+function renderSurveyGps() {
+  const el = $('#surveyGpsNow'); if (!el || $('#survey').classList.contains('hidden')) return;
+  const lim = parseFloat($('#inSurveyAcc').value) || SURVEY_DEF.maxAcc;
+  const ok = fix && fix.acc <= lim;
+  el.className = 'warn ' + (ok ? 'green' : 'orange');
+  el.textContent = !fix ? t('surveyGpsNone') : t(ok ? 'surveyGpsOk' : 'surveyGpsNow').replace('{a}', nf(fix.acc, 1));
+}
+function renderSurvey() {
+  renderSurveyGps(); updateSurveyBadge();
+  $('#btnSurveyStart').disabled = !!survey;
+  const L0 = S.surveys || [], el = $('#surveyList');
+  if (!L0.length) { el.innerHTML = `<p class="segHint">${t('surveyEmpty')}</p>`; return; }
+  el.innerHTML = `<div class="card rows">` + L0.map((r, i) => `<div class="li svRow" data-i="${i}"><span class="swatch" style="background:${SURVEY_COL}"></span>`
+    + `<button class="meta" data-act="zoom" style="border:0;background:none;text-align:left;color:inherit;padding:0"><b>${kmlEsc(svName(r))} <em>${svWhat(r)}</em></b><span class="mono muted">${svStatsTxt(r)}</span></button>`
+    + `<span class="acts">${r.kind === 'area' ? `<button class="btn" data-act="farm" ${r.inFarm ? 'disabled' : ''}>${t(r.inFarm ? 'surveyInFarm' : 'surveyUseFarm')}</button>` : ''}<button class="btn danger" data-act="del" aria-label="Delete">${svg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>')}</button></span></div>`).join('') + `</div>`;
+  el.querySelectorAll('.svRow').forEach(row => row.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const r = L0[+row.dataset.i], act = b.dataset.act;
+    if (act === 'zoom') { closeAllSheets(); map.fitBounds(L.polyline(r.pts.map(p => [p[0], p[1]])).getBounds(), { padding: [40, 40], maxZoom: 19 }); }
+    if (act === 'farm') surveyToFarm(r);
+    if (act === 'del' && confirm(t('surveyDel'))) { S.surveys.splice(S.surveys.indexOf(r), 1); persist(); drawSurveys(); renderSurvey(); }
+  }));
+}
+function surveyToFarm(r) {
+  const poly = svPoly(r.pts); poly.properties = { name: svName(r), source: 'Field Scout precise mapping', max_accuracy_m: svStats(r).max };
+  S.farmGeo = S.farmGeo || { type: 'FeatureCollection', features: [] };
+  S.farmGeo.features.push(poly); r.inFarm = true;
+  if (!S.farm) S.farm = svName(r);
+  drawFarm(); refreshAll(); persist(); renderSurvey(); toast(t('surveyAdded'), 2500);
+}
+function surveyKmlFolder() {
+  const L0 = S.surveys || []; if (!L0.length) return '';
+  const st = `<Style id="survey"><LineStyle><color>${abgr(SURVEY_COL)}</color><width>3</width></LineStyle><PolyStyle><color>${abgr(SURVEY_COL, '30')}</color></PolyStyle></Style>`;
+  const pms = L0.map(r => {
+    const s = svStats(r), coords = r.pts.map(p => `${p[1]},${p[0]},0`);
+    const geom = r.kind === 'area'
+      ? `<Polygon><outerBoundaryIs><LinearRing><coordinates>${coords.concat(coords[0]).join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon>`
+      : `<LineString><tessellate>1</tessellate><coordinates>${coords.join(' ')}</coordinates></LineString>`;
+    return `<Placemark><name>${kmlEsc(svName(r))} – ${r.kind === 'area' ? nf(svHa(r.pts), 2) + ' ha' : svLenTxt(svLen(r.pts))}</name><styleUrl>#survey</styleUrl>`
+      + ext({ kind: r.kind, area_ha: r.kind === 'area' ? +svHa(r.pts).toFixed(4) : null, length_m: Math.round(svLen(r.pts, r.kind === 'area')), points: s.n,
+              accuracy_limit_m: r.maxAcc, accuracy_max_m: s.max, accuracy_avg_m: +s.avg.toFixed(2), longest_gap_m: Math.round(s.gap), operator: r.op, timestamp: new Date(r.ts).toISOString() })
+      + geom + `</Placemark>`;
+  }).join('');
+  return `${st}<Folder><name>Precise mapping (GPS-filtered track)</name>${pms}</Folder>`;
 }
 
 // ---------------------------------------------------------------- farm (spray areas) + 1.5 km buffer
@@ -1118,6 +1335,7 @@ function deleteFeature(id) {
   persist(); refreshAll(); toast(t('deleted'));
 }
 function undo() {
+  if (survey && survey.pts.length) { survey.pts.pop(); drawSurveyLive(); updateSurveyBanner(); persistSurvey(); return toast(t('undone')); }
   const u = S.undo.pop(); if (!u) return toast(t('nothingUndo'));
   if (u.op === 'add') {
     S.features = S.features.filter(f => f.id !== u.id);
@@ -1133,6 +1351,8 @@ function undo() {
     S.features = S.features.filter(f => !u.ids.includes(f.id));
     S.lines = S.lines.filter(l => !u.lineIds.includes(l.id));
     S.features.forEach(f => { if (u.lineIds.includes(f.lineId)) delete f.lineId; });
+  } else if (u.op === 'survey') {
+    S.surveys = (S.surveys || []).filter(r => r.id !== u.id); drawSurveys(); updateSurveyBadge();
   } else if (u.op === 'retype') {
     for (const [id, type, review] of u.prev) { const f = S.features.find(x => x.id === id); if (f) { f.type = type; f.review = review; } }
   }
@@ -1248,7 +1468,7 @@ function openVideo() {
 }
 function closeVideo() { const v = $('#tourVideo'); try { v.pause(); } catch {} $('#videoBox').classList.add('hidden'); }
 
-function closeAllSheets() { reviewNote = ''; ['#sheet', '#menu', '#list', '#review', '#areas'].forEach(s => $(s).classList.add('hidden')); if (lineMode) $('#lineBanner').classList.remove('hidden'); stopAvg(); stopCompass(); cancelTapPick(); clearPreview(); }
+function closeAllSheets() { reviewNote = ''; ['#sheet', '#menu', '#list', '#review', '#areas', '#survey'].forEach(s => $(s).classList.add('hidden')); if (lineMode) $('#lineBanner').classList.remove('hidden'); stopAvg(); stopCompass(); cancelTapPick(); clearPreview(); }
 
 // GPS averaging (weighted by 1/acc²)
 let avg = null;
@@ -1468,6 +1688,7 @@ ${folder('Power Poles', byType('pole'))}
 ${folder('Guy Wires', guyLines.map(lineToPm).join('') + byType('guy'))}
 ${folder('Tall Features', tall)}
 ${folder('Scout Track', trackPm)}
+${surveyKmlFolder()}
 ${areasKmlFolder()}
 </Document></kml>`;
 }
@@ -1488,11 +1709,11 @@ async function shareBlob(blob, name, mime) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 async function exportKml() {
-  if (!S.features.length && !S.track.length && !S.areas) return toast(t('exportEmpty'));
+  if (!S.features.length && !S.track.length && !S.areas && !(S.surveys || []).length) return toast(t('exportEmpty'));
   await shareBlob(new Blob([buildKml(false)], { type: 'application/vnd.google-earth.kml+xml' }), fileBase() + '.kml', 'application/vnd.google-earth.kml+xml');
 }
 async function exportKmz() {
-  if (!S.features.length && !S.track.length && !S.areas) return toast(t('exportEmpty'));
+  if (!S.features.length && !S.track.length && !S.areas && !(S.surveys || []).length) return toast(t('exportEmpty'));
   const zip = new JSZip(); zip.file('doc.kml', buildKml(true));
   for (const f of S.features) for (const p of (f.photos || [])) { const b = await DB.get('photos', p); if (b) zip.file(`files/${p}.jpg`, b); }
   const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.google-earth.kmz' });
@@ -1706,6 +1927,7 @@ function applyLang() {
   updateLineBanner(); updateStats();
   if (!fix) $('#gpsText').textContent = t(gpsDenied ? 'gpsOff' : 'gpsWait');
   if (!$('#tour').classList.contains('hidden')) renderTour();
+  if (typeof gSurvey !== 'undefined') { drawSurveys(); updateSurveyBanner(); if (!$('#survey').classList.contains('hidden')) renderSurvey(); }
   if (typeof gAreas !== 'undefined') { drawAreas(); if (!$('#areas').classList.contains('hidden')) renderAreas(); }
   if (!$('#gpsBanner').classList.contains('hidden')) showGpsHelp();
 }
@@ -1767,6 +1989,13 @@ function wire() {
   $('#fAll').onclick = () => { reviewFilter = 'all'; renderReview(); };
   $('#btnClearFarm').onclick = () => { S.farmGeo = null; drawFarm(); persist(); toast(t('noFarm')); };
   $('#btnAreas').onclick = openAreas;
+  $('#btnSurvey').onclick = openSurvey;
+  $('#btnSurveyClose').onclick = closeAllSheets;
+  $('#btnSurveyStart').onclick = startSurvey;
+  $('#btnSurveyPause').onclick = toggleSurveyPause;
+  $('#btnSurveyFinish').onclick = finishSurvey;
+  $('#inSurveyAcc').oninput = renderSurveyGps;
+  $$('#surveyKind button').forEach(b => b.onclick = () => $$('#surveyKind button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }));
   $('#btnAreasClose').onclick = closeAllSheets;
   $('#btnGenAreas').onclick = generateAreas;
   $('#btnExportAreas').onclick = exportAreas;
@@ -1788,9 +2017,10 @@ function wire() {
   $('#btnNew').onclick = async () => {
     if (!confirm(t('confirmNew'))) return;
     if (tracking) await setTracking(false);
-    Object.assign(S, { features: [], lines: [], track: [], undo: [] }); lineMode = null; trackStats.m = 0; gBand.clearLayers();
+    if (survey) await stopSurvey();
+    Object.assign(S, { features: [], lines: [], track: [], surveys: [], undo: [] }); lineMode = null; trackStats.m = 0; gBand.clearLayers();
     $('#lineBanner').classList.add('hidden'); $('#btnLine').classList.remove('on-line');
-    await DB.clear('photos'); persist(); drawTrack(); refreshAll(); closeAllSheets();
+    await DB.clear('photos'); persist(); drawTrack(); drawSurveys(); updateSurveyBadge(); refreshAll(); closeAllSheets();
   };
 }
 
@@ -1804,6 +2034,8 @@ function wire() {
   recomputeTrackStats();
   if (S.basemap && S.basemap !== 'sat') setBasemap(S.basemap);
   wire(); applyTheme(false); applyLang(); drawFarm(); drawTrack(); drawAreas(); refreshAll(); updateAreasBadge();
+  drawSurveys(); updateSurveyBadge();
+  if (S.surveyRun) { survey = { ...S.surveyRun, lastFix: null, paused: true }; drawSurveyLive(); updateSurveyBanner(); beginSurveyFeed(); }
   if (isDesk()) L.control.zoom({ position: 'bottomright' }).addTo(map);
   if (S.features.length) map.fitBounds(L.featureGroup([...markerById.values()]).getBounds(), { padding: [40, 40], maxZoom: 17 });
   let seenTour = false; try { seenTour = localStorage.getItem('fs-tour') === 'done'; } catch {}
@@ -1814,4 +2046,4 @@ function wire() {
 })();
 
 // expose for tests
-window.__scout = { S, planAreas, passesFor, bestHeading, buildKml, computeAvg, zoneOf, map, map3d: () => map3d, addTrackPoint, trackStats, me: () => mePos, heading: () => meHeading };
+window.__scout = { S, surveyFix, survey: () => survey, planAreas, passesFor, bestHeading, buildKml, computeAvg, zoneOf, map, map3d: () => map3d, addTrackPoint, trackStats, me: () => mePos, heading: () => meHeading };
